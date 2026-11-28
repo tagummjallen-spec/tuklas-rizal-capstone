@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,11 +33,7 @@ class TuklasMainHeader extends ConsumerWidget {
   /// search field, when the tab has none (Saved).
   final VoidCallback? onSearch;
 
-  const TuklasMainHeader({
-    super.key,
-    required this.bottomRow,
-    this.onSearch,
-  });
+  const TuklasMainHeader({super.key, required this.bottomRow, this.onSearch});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,49 +42,56 @@ class TuklasMainHeader extends ConsumerWidget {
         .watch(notificationsControllerProvider)
         .unreadCount(notifications);
 
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF022600), Color(0xFF075A12)],
-        ),
+    // UX-017: the header is dark green in both themes, so the status-bar
+    // icons must stay light while it owns that strip.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          // 20px left inset and 14px below the bottom row give the section
-          // heading ("Saved Collection") room so its glyphs never clip.
-          padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: _topRowHeight,
-                child: Row(
-                  children: [
-                    const Expanded(child: _BrandMark()),
-                    _HeaderIconButton(
-                      tooltip: 'Search events and places',
-                      icon: Icons.search,
-                      onPressed: onSearch ?? () => context.go('/explore'),
-                    ),
-                    const AiGuideButton(),
-                    _NotificationBell(unread: unread),
-                  ],
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF022600), Color(0xFF075A12)],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            // 20px left inset and 14px below the bottom row give the section
+            // heading ("Saved Collection") room so its glyphs never clip.
+            padding: const EdgeInsets.fromLTRB(20, 8, 12, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: _topRowHeight,
+                  child: Row(
+                    children: [
+                      const Expanded(child: _BrandMark()),
+                      _HeaderIconButton(
+                        tooltip: 'Search events and places',
+                        icon: Icons.search,
+                        onPressed: onSearch ?? () => context.go('/explore'),
+                      ),
+                      const AiGuideButton(),
+                      _NotificationBell(unread: unread),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: _bottomRowHeight,
-                width: double.infinity,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: bottomRow,
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: _bottomRowHeight,
+                  width: double.infinity,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: bottomRow,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -317,11 +321,7 @@ class TuklasMunicipalitySelector extends StatelessWidget {
           'Discover events & heritage across Rizal',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: Colors.white70,
-            fontSize: 11.5,
-            height: 1.3,
-          ),
+          style: TextStyle(color: Colors.white70, fontSize: 11.5, height: 1.3),
         ),
       ],
     );

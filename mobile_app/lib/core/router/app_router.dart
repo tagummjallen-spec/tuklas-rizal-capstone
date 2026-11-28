@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+
+import '../navigation/home_feed_scroll.dart';
 
 import '../../features/auth/pages/login_page.dart'
     show SignupPage, OAuthCallbackPage, InterestOnboardingPage;
@@ -365,6 +370,17 @@ class _BottomNavShell extends StatefulWidget {
 class _BottomNavShellState extends State<_BottomNavShell> {
   int _selectedIndex = 0;
 
+  /// UX-019: the first back press at the top of Home arms this for two
+  /// seconds; a second press inside that window closes the app.
+  bool _exitArmed = false;
+  Timer? _exitTimer;
+
+  @override
+  void dispose() {
+    _exitTimer?.cancel();
+    super.dispose();
+  }
+
   // Five primary tabs keep labels readable on narrow phones; the Tourism
   // Coordinator directory and the AI Assistant stay reachable from the Home
   // overflow menu, so their routes are unchanged.
@@ -426,6 +442,52 @@ class _BottomNavShellState extends State<_BottomNavShell> {
     context.go(_routes[index]);
   }
 
+  /// Facebook-style smart back (UX-019). Order matters: leave a pushed
+  /// detail first, then leave a non-Home tab, then reveal the top of Home,
+  /// and only then ask for a confirming second press.
+  void _handleSystemBack() {
+    final router = GoRouter.of(context);
+
+    // 1. A pushed detail/sub-screen: normal back.
+    if (router.canPop()) {
+      router.pop();
+      return;
+    }
+
+    // 2. Explore / Events / Saved / Profile: return to the Home tab.
+    final location = GoRouterState.of(context).matchedLocation;
+    if (_indexFor(location) != 0) {
+      _onItemTapped(0);
+      return;
+    }
+
+    // 3. Home scrolled down: reveal the top of the feed instead of exiting.
+    if (homeFeedScrollController.isScrolledDown) {
+      homeFeedScrollController.scrollToTop();
+      return;
+    }
+
+    // 4. Already at the top of Home.
+    if (_exitArmed) {
+      _exitTimer?.cancel();
+      _exitArmed = false;
+      SystemNavigator.pop();
+      return;
+    }
+    _exitArmed = true;
+    _exitTimer?.cancel();
+    _exitTimer = Timer(const Duration(seconds: 2), () => _exitArmed = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Tap back again to exit'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
@@ -435,19 +497,30 @@ class _BottomNavShellState extends State<_BottomNavShell> {
     final activeColor =
         navTheme.selectedItemColor ?? Theme.of(context).colorScheme.primary;
 
-    return Scaffold(
-      body: widget.child,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        items: List.generate(
-          _routes.length,
-          (i) => BottomNavigationBarItem(
-            icon: Icon(_icons[i]),
-            // Let the active icon follow the theme so it stays readable on the
-            // dark navigation bar (gold on dark, forest on light).
-            activeIcon: Icon(_activeIcons[i], color: activeColor),
-            label: _labels[i],
+    // Keep the native back gesture (iOS swipe, Android predictive back)
+    // working on pushed pages; only intercept when the shell is the top route.
+    final canPop = GoRouter.of(context).canPop();
+
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleSystemBack();
+      },
+      child: Scaffold(
+        body: widget.child,
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: _onItemTapped,
+          items: List.generate(
+            _routes.length,
+            (i) => BottomNavigationBarItem(
+              icon: Icon(_icons[i]),
+              // Let the active icon follow the theme so it stays readable on
+              // the dark navigation bar (gold on dark, forest on light).
+              activeIcon: Icon(_activeIcons[i], color: activeColor),
+              label: _labels[i],
+            ),
           ),
         ),
       ),

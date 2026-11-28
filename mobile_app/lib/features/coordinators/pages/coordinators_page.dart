@@ -190,7 +190,7 @@ class _CoordinatorsPageState extends ConsumerState<CoordinatorsPage> {
                   children: [
                     const Expanded(
                       child: Text(
-                        'Municipal Tourism Offices',
+                        'Local Tourism Offices',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -340,7 +340,7 @@ class _DirectoryHero extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '$total Municipal Tourism Offices',
+                  '$total Local Tourism Offices',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

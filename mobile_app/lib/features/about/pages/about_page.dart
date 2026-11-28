@@ -18,7 +18,7 @@ class AboutPage extends StatelessWidget {
       title: '14-municipality event calendar',
       body:
           'Every festival, fiesta, exhibit and community programme across all '
-          '14 towns and cities of Rizal, with dates, venues and directions.',
+          '13 municipalities and Antipolo City, with dates, venues and directions.',
     ),
     (
       icon: Icons.account_balance,
@@ -90,11 +90,7 @@ class AboutPage extends StatelessWidget {
                     color: gold,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.location_on,
-                    color: forest,
-                    size: 30,
-                  ),
+                  child: const Icon(Icons.location_on, color: forest, size: 30),
                 ),
                 const SizedBox(height: 14),
                 const Text(
@@ -182,9 +178,7 @@ class AboutPage extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -193,9 +187,9 @@ class AboutPage extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12.5,
                                 height: 1.42,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -320,10 +314,7 @@ class _AboutCard extends StatelessWidget {
               ),
             ),
           ],
-          if (children.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ...children,
-          ],
+          if (children.isNotEmpty) ...[const SizedBox(height: 12), ...children],
         ],
       ),
     );

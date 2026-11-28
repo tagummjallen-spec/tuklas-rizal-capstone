@@ -66,9 +66,7 @@ class EventCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pillBg = isDark ? const Color(0xFF24352C) : const Color(0xFFF7F6F2);
-    final pillFg = isDark
-        ? const Color(0xFF9FE7B5)
-        : const Color(0xFF033300);
+    final pillFg = isDark ? const Color(0xFF9FE7B5) : const Color(0xFF033300);
 
     return PressScale(
       child: Card(
@@ -88,24 +86,21 @@ class EventCard extends StatelessWidget {
                       category: categoryKey ?? category,
                       municipality: municipalityKey,
                     ),
-                    if (isPromoted)
-                      const Positioned(
+                    // UX-016: one badge slot. "Featured" wins over
+                    // "Promoted" so the two tags can never overlap, and the
+                    // reason pill explains the boost instead of repeating it.
+                    if (isFeatured || isPromoted)
+                      Positioned(
                         top: 6,
                         left: 6,
                         child: _Tag(
-                          text: 'Promoted',
-                          background: Color(0xFFFFC800),
-                          foreground: Color(0xFF033300),
-                        ),
-                      ),
-                    if (isFeatured)
-                      const Positioned(
-                        top: 6,
-                        left: 6,
-                        child: _Tag(
-                          text: 'Featured',
-                          background: Color(0xFF033300),
-                          foreground: Colors.white,
+                          text: isFeatured ? 'Featured' : 'Promoted',
+                          background: isFeatured
+                              ? const Color(0xFF033300)
+                              : const Color(0xFFFFC800),
+                          foreground: isFeatured
+                              ? Colors.white
+                              : const Color(0xFF033300),
                         ),
                       ),
                     if (isRecommended)

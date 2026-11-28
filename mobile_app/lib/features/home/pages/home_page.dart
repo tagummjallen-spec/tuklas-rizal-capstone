@@ -6,7 +6,9 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/constants/municipalities.dart';
+import '../../../core/navigation/home_feed_scroll.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/utils/event_dates.dart';
 import '../../../core/utils/interest_matcher.dart';
 import '../../../core/utils/promotion_reason.dart';
 import '../../../core/widgets/app_motion.dart';
@@ -40,11 +42,22 @@ class _HomePageState extends ConsumerState<HomePage> {
   final _searchCtrl = TextEditingController();
   final _searchFocus = FocusNode();
   final _quickSearchKey = GlobalKey();
+  final _scrollCtrl = ScrollController();
 
   final dateFormat = DateFormat('MMM d, yyyy');
 
   @override
+  void initState() {
+    super.initState();
+    // UX-019: let the shell see whether Home is scrolled so a system back
+    // press returns to the top of the feed before it can close the app.
+    homeFeedScrollController.attach(_scrollCtrl);
+  }
+
+  @override
   void dispose() {
+    homeFeedScrollController.detach(_scrollCtrl);
+    _scrollCtrl.dispose();
     _searchCtrl.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -94,7 +107,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: TuklasMainHeader(
           onSearch: _focusQuickSearch,
           bottomRow: TuklasMunicipalitySelector(
-            label: selectedMunicipality?.name ?? 'All 14 Towns',
+            label: selectedMunicipality?.name ?? 'All of Rizal',
             hasSelection: selectedMunicipality != null,
             onTap: () => _pickMunicipality(municipalities),
           ),
@@ -103,6 +116,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       body: RefreshIndicator(
         onRefresh: () => refreshTravelData(ref),
         child: SingleChildScrollView(
+          controller: _scrollCtrl,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -208,7 +222,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               const SizedBox(height: 4),
               Text(
                 selectedMunicipality == null
-                    ? 'All 14 municipalities of the Province of Rizal'
+                    ? '13 municipalities and Antipolo City, Province of Rizal'
                     : '${selectedMunicipality.description}',
                 style: TextStyle(
                   fontSize: 14,
@@ -458,10 +472,13 @@ class _HomePageState extends ConsumerState<HomePage> {
   /// venue and directions text, because `events.barangay_id` is a UUID that is
   /// not always populated.
   List<EventItem> _applyFilters(List<EventItem> events) {
-    if (!_hasFilters) return events;
+    // UX-013: a concluded event is never part of a discovery rail, even when
+    // it is still stored as approved.
+    final live = EventDates.active(events);
+    if (!_hasFilters) return live;
     final barangay = _selectedBarangayName?.toLowerCase();
     final query = _searchQuery.toLowerCase();
-    return events.where((event) {
+    return live.where((event) {
       if (_selectedMunicipalityId != null &&
           event.municipalityId != _selectedMunicipalityId) {
         return false;
@@ -548,7 +565,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     return [...matches, ...rest];
   }
 
-
   Future<void> _toggleSavedEvent(EventItem event) async {
     final saved = await ref.read(savedPlacesProvider).toggleEvent(event);
     final user = ref.read(verifiedAuthUserProvider);
@@ -634,11 +650,7 @@ class _QuickSearchBar extends StatelessWidget {
               focusedBorder: InputBorder.none,
               filled: false,
               isDense: true,
-              prefixIcon: Icon(
-                Icons.search,
-                color: scheme.primary,
-                size: 21,
-              ),
+              prefixIcon: Icon(Icons.search, color: scheme.primary, size: 21),
               suffixIcon: query.isEmpty
                   ? null
                   : IconButton(
@@ -723,9 +735,7 @@ class _ActiveTownFilter extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF24352C) : const Color(0xFFE8F0E5),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: scheme.primary.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -740,7 +750,9 @@ class _ActiveTownFilter extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: isDark ? const Color(0xFF9FE7B5) : const Color(0xFF033300),
+                color: isDark
+                    ? const Color(0xFF9FE7B5)
+                    : const Color(0xFF033300),
               ),
             ),
           ),
@@ -790,9 +802,8 @@ class _MunicipalityPickerSheet extends StatelessWidget {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.outline.withValues(alpha: 0.6),
+                  color: Theme.of(context).colorScheme.outline
+                      .withValues(alpha: 0.6),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -831,9 +842,9 @@ class _MunicipalityPickerSheet extends StatelessWidget {
                             'Narrow promoted and featured events to one town.',
                             style: TextStyle(
                               fontSize: 11.5,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -854,8 +865,8 @@ class _MunicipalityPickerSheet extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
                   children: [
                     _MunicipalityOption(
-                      label: 'All 14 Towns',
-                      subtitle: 'Show every Rizal municipality',
+                      label: 'All of Rizal',
+                      subtitle: 'Show every town and city in the province',
                       initials: '14',
                       selected: selectedMunicipalityId == null,
                       onTap: () => Navigator.of(context).pop(allTownsSentinel),
@@ -863,9 +874,7 @@ class _MunicipalityPickerSheet extends StatelessWidget {
                     for (final m in municipalities)
                       _MunicipalityOption(
                         label: m.name,
-                        subtitle:
-                            m.description ??
-                            '${m.name} Municipal Tourism Office',
+                        subtitle: m.description ?? '${m.name} Tourism Office',
                         initials: _initials(m.name),
                         selected: selectedMunicipalityId == m.id,
                         onTap: () => Navigator.of(context).pop(m.id),
@@ -946,9 +955,7 @@ class _MunicipalityOption extends StatelessWidget {
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: selected
-                          ? (isDark
-                                ? const Color(0xFF06210F)
-                                : Colors.white)
+                          ? (isDark ? const Color(0xFF06210F) : Colors.white)
                           : scheme.primary,
                     ),
                   ),
@@ -979,7 +986,8 @@ class _MunicipalityOption extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (selected) Icon(Icons.check_circle, color: scheme.primary, size: 20),
+                if (selected)
+                  Icon(Icons.check_circle, color: scheme.primary, size: 20),
               ],
             ),
           ),

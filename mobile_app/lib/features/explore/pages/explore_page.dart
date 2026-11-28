@@ -102,7 +102,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               children: [
                 _Pill(
-                  label: 'All 14 towns',
+                  label: 'All of Rizal',
                   selected: _municipalityId == null,
                   onTap: () => setState(() => _municipalityId = null),
                 ),

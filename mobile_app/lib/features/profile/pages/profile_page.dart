@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/categories.dart';
-import '../../../core/constants/municipalities.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/utils/input_validation.dart';
 import '../../../core/utils/logout_confirmation.dart';
-import '../../../models/municipality.dart';
 import '../../../models/user_profile.dart';
 
 /// TuklasRizal — My Profile.
 ///
 /// A forest-green gradient identity card with a gold-ringed avatar, a tappable
-/// three-column activity row, and structured About / Home & Style / Interests /
+/// three-column activity row, and structured About / Travel Style / Interests /
 /// Account cards. Personal details persist to `public.users` (bio via auth
-/// metadata) with a namespaced local fallback for travel style and home town.
+/// metadata) with a namespaced local fallback for travel style.
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
 
@@ -39,16 +38,41 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   String? _bio;
   String? _avatarOverride;
   String? _travelStyle;
-  String? _homeMunicipalityOverride;
   bool _uploadingAvatar = false;
 
   final _picker = ImagePicker();
+
+  /// Drives the status-bar icon colour: the green header owns that strip until
+  /// it scrolls away, then the page background does (UX-017).
+  final _scrollCtrl = ScrollController();
+  bool _headerAtTop = true;
 
   @override
   void initState() {
     super.initState();
     _bio = ref.read(authServiceProvider).currentBio;
+    _scrollCtrl.addListener(_syncSystemBarStyle);
     _loadLocalProfilePrefs();
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.removeListener(_syncSystemBarStyle);
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  SystemUiOverlayStyle get _systemBarStyle {
+    final light =
+        _headerAtTop || Theme.of(context).brightness == Brightness.dark;
+    return (light ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
+  }
+
+  void _syncSystemBarStyle() {
+    if (!_scrollCtrl.hasClients) return;
+    final atTop = _scrollCtrl.offset < 96;
+    if (atTop != _headerAtTop) setState(() => _headerAtTop = atTop);
   }
 
   String? get _currentUserId {
@@ -58,16 +82,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   String get _scope => _currentUserId ?? 'guest';
 
+  bool get hasTravelStyle => _travelStyle != null && _travelStyle!.isNotEmpty;
+
   Future<void> _loadLocalProfilePrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final travel = prefs.getString('profile_travel_style_$_scope');
-      final town = prefs.getString('profile_home_municipality_$_scope');
       if (!mounted) return;
-      setState(() {
-        _travelStyle = travel;
-        _homeMunicipalityOverride = town;
-      });
+      setState(() => _travelStyle = travel);
     } catch (_) {
       // Local fallback unavailable: keep the profile usable.
     }
@@ -80,15 +102,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         await prefs.remove('profile_travel_style_$_scope');
       } else {
         await prefs.setString('profile_travel_style_$_scope', _travelStyle!);
-      }
-      if (_homeMunicipalityOverride == null ||
-          _homeMunicipalityOverride!.isEmpty) {
-        await prefs.remove('profile_home_municipality_$_scope');
-      } else {
-        await prefs.setString(
-          'profile_home_municipality_$_scope',
-          _homeMunicipalityOverride!,
-        );
       }
     } catch (_) {
       // Best-effort local persistence.
@@ -106,255 +119,220 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final replied = inquiries
         .where((i) => (i.coordinatorReply ?? '').isNotEmpty)
         .length;
-    final homeMunicipalityId =
-        _homeMunicipalityOverride ?? user?.municipalityId;
-    // The saved home town may be a live `public.municipalities` UUID or a
-    // local seed slug, so resolve against live data first and fall back to the
-    // static seed.
-    final liveMunicipalities =
-        ref.watch(municipalitiesProvider).valueOrNull ?? const <Municipality>[];
-    Municipality? liveHome;
-    for (final municipality in liveMunicipalities) {
-      if (municipality.id == homeMunicipalityId) {
-        liveHome = municipality;
-        break;
-      }
-    }
-    final staticHome = homeMunicipalityId == null
-        ? null
-        : RizalMunicipalities.byId(homeMunicipalityId);
-    final homeMunicipalityName =
-        liveHome?.name ?? staticHome?.name; // null when unset/unresolved
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          _buildIdentityHeader(user),
-          // The avatar straddles the header edge, so leave room for its
-          // lower half before the stats card.
-          const SizedBox(height: 54),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _ActivityStatsRow(
-              savedEvents: saved.savedEvents.length,
-              placesFollowed: saved.savedPois.length,
-              inquiriesSent: inquiries.length,
-              onSaved: () => context.go('/saved'),
-              onPlaces: () => context.go('/saved'),
-              onInquiries: user == null
-                  ? () => context.push('/login')
-                  : () => context.go('/coordinators'),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _systemBarStyle,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        body: ListView(
+          controller: _scrollCtrl,
+          padding: EdgeInsets.zero,
+          children: [
+            _buildIdentityHeader(user),
+            // The avatar straddles the header edge, so leave room for its
+            // lower half before the stats card.
+            const SizedBox(height: 46),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _ActivityStatsRow(
+                savedEvents: saved.savedEvents.length,
+                placesFollowed: saved.savedPois.length,
+                inquiriesSent: inquiries.length,
+                onSaved: () => context.go('/saved'),
+                onPlaces: () => context.go('/saved'),
+                onInquiries: user == null
+                    ? () => context.push('/login')
+                    : () => context.go('/coordinators'),
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _ProfileSectionCard(
-                  title: 'ABOUT',
-                  action: _SectionAction(
-                    label: user == null ? 'Sign in' : 'Edit',
-                    onTap: () => user == null
-                        ? context.push('/login')
-                        : _openEditSheet(user),
-                  ),
-                  child: Text(
-                    (_bio == null || _bio!.isEmpty)
-                        ? (user == null
-                              ? 'Sign in and share a short introduction about yourself.'
-                              : 'No bio yet. Tap Edit to add one.')
-                        : _bio!,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.45,
-                      color: Theme.of(context).colorScheme.onSurface,
+            const SizedBox(height: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ProfileSectionCard(
+                    title: 'ABOUT',
+                    action: _SectionAction(
+                      label: user == null ? 'Sign in' : 'Edit',
+                      onTap: () => user == null
+                          ? context.push('/login')
+                          : _openEditSheet(user),
+                    ),
+                    child: Text(
+                      (_bio == null || _bio!.isEmpty)
+                          ? (user == null
+                                ? 'Sign in and share a short introduction about yourself.'
+                                : 'No bio yet. Tap Edit to add one.')
+                          : _bio!,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                _ProfileSectionCard(
-                  title: 'HOME MUNICIPALITY & TRAVEL STYLE',
-                  action: _SectionAction(
-                    label: user == null ? 'Sign in' : 'Edit',
-                    onTap: () => user == null
-                        ? context.push('/login')
-                        : _openEditSheet(user),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.location_city,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              homeMunicipalityName == null
-                                  ? 'Home municipality not set'
-                                  : '$homeMunicipalityName, Rizal',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.hiking_outlined,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _travelStyle == null || _travelStyle!.isEmpty
-                                  ? 'Choose your travel style'
-                                  : _travelStyle!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          if (_travelStyle != null && _travelStyle!.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _gold,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: const Text(
-                                'Explorer',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  color: _forest,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                _ProfileSectionCard(
-                  title: 'INTERESTS & PREFERENCES',
-                  action: _SectionAction(
-                    label: '+ Edit Interests',
-                    onTap: () => user == null
-                        ? context.push('/login')
-                        : _openEditSheet(user),
-                  ),
-                  child: interests.isEmpty
-                      ? Text(
-                          user == null
-                              ? 'Sign in or finish onboarding to pick your interests.'
-                              : 'No interests selected yet. Tap + Edit Interests.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                        )
-                      : Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: interests
-                              .map(
-                                (id) => _InterestPill(
-                                  label: _interestLabel(id),
-                                  onTap: user == null
-                                      ? () => context.push('/login')
-                                      : () => _openEditSheet(user),
-                                ),
-                              )
-                              .toList(),
+                  // UX-001 / UX-003: travel style only. Home municipality is
+                  // no longer part of the profile; residency is never required.
+                  _ProfileSectionCard(
+                    title: 'TRAVEL STYLE',
+                    action: _SectionAction(
+                      label: user == null ? 'Sign in' : 'Edit',
+                      onTap: () => user == null
+                          ? context.push('/login')
+                          : _openEditSheet(user),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.hiking_outlined,
+                          size: 18,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
-                ),
-                _ProfileSectionCard(
-                  title: 'ACCOUNT & QUICK LINKS',
-                  child: Column(
-                    children: [
-                      _QuickLinkTile(
-                        icon: Icons.bookmark_outline,
-                        title: 'My Event Collection',
-                        subtitle: saved.savedEvents.isEmpty
-                            ? 'No saved events yet'
-                            : '${saved.savedEvents.length} saved · '
-                                  '${saved.savedEvents.first.title}',
-                        onTap: () => context.go('/saved'),
-                      ),
-                      const Divider(height: 1),
-                      _QuickLinkTile(
-                        icon: Icons.forum_outlined,
-                        title: 'My Inquiries & Replies',
-                        subtitle: inquiries.isEmpty
-                            ? (user == null
-                                  ? 'Sign in to message a Tourism Coordinator'
-                                  : 'No inquiries sent yet')
-                            : '${inquiries.length} sent · $replied replied',
-                        onTap: user == null
-                            ? () => context.push('/login')
-                            : () => context.go('/coordinators'),
-                      ),
-                      const Divider(height: 1),
-                      _QuickLinkTile(
-                        icon: Icons.settings_outlined,
-                        title: 'App Settings & Privacy',
-                        subtitle: 'Accessibility, notifications, and app info',
-                        onTap: () => context.push('/settings'),
-                      ),
-                      if (user != null) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            hasTravelStyle
+                                ? _travelStyle!
+                                : 'Choose your travel style',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: hasTravelStyle
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                              color: hasTravelStyle
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (hasTravelStyle)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _gold,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'Explorer',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: _forest,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _ProfileSectionCard(
+                    title: 'INTERESTS & PREFERENCES',
+                    action: _SectionAction(
+                      label: '+ Edit Interests',
+                      onTap: () => user == null
+                          ? context.push('/login')
+                          : _openEditSheet(user),
+                    ),
+                    child: interests.isEmpty
+                        ? Text(
+                            user == null
+                                ? 'Sign in or finish onboarding to pick your interests.'
+                                : 'No interests selected yet. Tap + Edit Interests.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          )
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: interests
+                                .map(
+                                  (id) => _InterestPill(
+                                    label: _interestLabel(id),
+                                    onTap: user == null
+                                        ? () => context.push('/login')
+                                        : () => _openEditSheet(user),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                  ),
+                  _ProfileSectionCard(
+                    title: 'ACCOUNT & QUICK LINKS',
+                    child: Column(
+                      children: [
+                        _QuickLinkTile(
+                          icon: Icons.bookmark_outline,
+                          title: 'My Event Collection',
+                          subtitle: saved.savedEvents.isEmpty
+                              ? 'No saved events yet'
+                              : '${saved.savedEvents.length} saved · '
+                                    '${saved.savedEvents.first.title}',
+                          onTap: () => context.go('/saved'),
+                        ),
                         const Divider(height: 1),
                         _QuickLinkTile(
-                          icon: Icons.logout,
-                          title: 'Sign Out',
-                          subtitle: 'Continue browsing as a guest',
-                          danger: true,
-                          onTap: () => confirmAndSignOut(context, ref),
+                          icon: Icons.forum_outlined,
+                          title: 'My Inquiries & Replies',
+                          subtitle: inquiries.isEmpty
+                              ? (user == null
+                                    ? 'Sign in to message a Tourism Coordinator'
+                                    : 'No inquiries sent yet')
+                              : '${inquiries.length} sent · $replied replied',
+                          onTap: user == null
+                              ? () => context.push('/login')
+                              : () => context.go('/coordinators'),
                         ),
+                        const Divider(height: 1),
+                        _QuickLinkTile(
+                          icon: Icons.settings_outlined,
+                          title: 'App Settings & Privacy',
+                          subtitle:
+                              'Accessibility, notifications, and app info',
+                          onTap: () => context.push('/settings'),
+                        ),
+                        if (user != null) ...[
+                          const Divider(height: 1),
+                          _QuickLinkTile(
+                            icon: Icons.logout,
+                            title: 'Sign Out',
+                            subtitle: 'Continue browsing as a guest',
+                            danger: true,
+                            onTap: () => confirmAndSignOut(context, ref),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 6),
-                if (user == null)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => context.push('/login'),
-                      icon: const Icon(Icons.login, size: 18),
-                      label: const Text('Sign in to save and sync'),
-                      // Colours come from the theme so the label and border
-                      // stay bright on the dark profile surface.
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        shape: const StadiumBorder(),
-                      ),
                     ),
                   ),
-              ],
+                  const SizedBox(height: 6),
+                  if (user == null)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.push('/login'),
+                        icon: const Icon(Icons.login, size: 18),
+                        label: const Text('Sign in to save and sync'),
+                        // Colours come from the theme so the label and border
+                        // stay bright on the dark profile surface.
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -377,7 +355,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ),
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 64),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 56),
           child: SafeArea(
             bottom: false,
             child: Column(
@@ -427,26 +405,31 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12.5, color: Colors.white70),
                 ),
-                const SizedBox(height: 9),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _gold,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    user?.roleTitle ?? 'Guest',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: _forest,
-                      letterSpacing: 0.2,
+                // UX-002: tier 0 no longer carries a residency badge, so a
+                // regular account shows no role pill at all. LGU roles keep
+                // their official title.
+                if (user == null || user.roleTier >= 1) ...[
+                  const SizedBox(height: 9),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _gold,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      user?.roleTitle ?? 'Guest',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: _forest,
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
-                ),
+                ],
                 if (user != null) ...[
                   const SizedBox(height: 14),
                   ElevatedButton.icon(
@@ -622,7 +605,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final bioCtrl = TextEditingController(text: _bio ?? '');
     final onboarding = ref.read(onboardingControllerProvider);
     final selectedInterests = <String>{...onboarding.interests};
-    var selectedMunicipality = _homeMunicipalityOverride ?? user.municipalityId;
     var selectedStyle = _travelStyle;
     var saving = false;
 
@@ -686,43 +668,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       maxLines: 3,
                       maxLength: 160,
                       decoration: const InputDecoration(
-                        hintText: 'Tell the community about yourself',
+                        hintText: 'Tell us about yourself',
                       ),
                     ),
                     const SizedBox(height: 10),
-                    const _FieldLabel('HOME MUNICIPALITY'),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final m in RizalMunicipalities.all)
-                          ChoiceChip(
-                            label: Text(m.name),
-                            selected: selectedMunicipality == m.id,
-                            selectedColor: _forest,
-                            labelStyle: TextStyle(
-                              fontSize: 12,
-                              color: selectedMunicipality == m.id
-                                  ? Colors.white
-                                  : Theme.of(sheetContext)
-                                        .colorScheme
-                                        .onSurface,
-                            ),
-                            side: BorderSide(
-                              color: selectedMunicipality == m.id
-                                  ? _forest
-                                  : Theme.of(sheetContext).colorScheme.outline
-                                        .withValues(alpha: 0.5),
-                            ),
-                            onSelected: (_) => setSheetState(() {
-                              selectedMunicipality =
-                                  selectedMunicipality == m.id ? null : m.id;
-                            }),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
                     const _FieldLabel('TRAVEL STYLE'),
                     const SizedBox(height: 8),
                     Wrap(
@@ -824,7 +773,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                 final interests = selectedInterests.toList();
                                 final previousBio = _bio;
                                 final previousStyle = _travelStyle;
-                                final previousTown = _homeMunicipalityOverride;
                                 final previousInterests = List<String>.from(
                                   onboarding.interests,
                                 );
@@ -863,8 +811,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
                                   _bio = bioCtrl.text.trim();
                                   _travelStyle = selectedStyle;
-                                  _homeMunicipalityOverride =
-                                      selectedMunicipality;
                                   await _persistLocalPrefs();
                                   if (!sheetContext.mounted) return;
                                   Navigator.of(sheetContext).pop();
@@ -887,7 +833,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                   }
                                   _bio = previousBio;
                                   _travelStyle = previousStyle;
-                                  _homeMunicipalityOverride = previousTown;
                                   if (!sheetContext.mounted) return;
                                   setSheetState(() => saving = false);
                                   ScaffoldMessenger.of(sheetContext)

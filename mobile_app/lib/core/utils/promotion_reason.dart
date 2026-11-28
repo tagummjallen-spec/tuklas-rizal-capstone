@@ -21,14 +21,14 @@ String? eventPromotionReason({
   if (event.isFeatured) {
     final hiddenGem =
         visitCount <= 1 && !_busierTowns.contains(event.municipalityId);
+    // The card already shows a "Featured" badge, so the explanation says
+    // *why* rather than repeating the word (UX-016).
     reasons.add(
-      hiddenGem
-          ? 'Featured · Hidden Gem Municipality'
-          : 'Featured by Tourism Office',
+      hiddenGem ? 'Hidden Gem Municipality' : 'Selected by Tourism Office',
     );
   }
   if (event.promotionWeight > 1.0 && reasons.length < 2) {
-    reasons.add('LGU Priority Boost');
+    reasons.add('Boosted by Local Tourism Office');
   }
   if (reasons.isEmpty) return null;
   return reasons.take(2).join(' · ');
@@ -43,8 +43,8 @@ String? poiPromotionReason({
   if (poi.isPromoted) {
     reasons.add(
       _busierTowns.contains(poi.municipalityId)
-          ? 'Featured by Tourism Office'
-          : 'Featured · Hidden Gem Municipality',
+          ? 'Selected by Tourism Office'
+          : 'Hidden Gem Municipality',
     );
   }
   if (reasons.isEmpty) return null;

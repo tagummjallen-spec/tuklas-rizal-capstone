@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/utils/event_dates.dart';
 import '../../../core/utils/promotion_reason.dart';
 import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/event_card.dart';
@@ -99,7 +100,7 @@ class _EventsPageState extends ConsumerState<EventsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               children: [
                 _FilterPill(
-                  label: 'All 14 towns',
+                  label: 'All of Rizal',
                   selected: _municipalityId == null,
                   onTap: () => setState(() => _municipalityId = null),
                 ),
@@ -166,109 +167,104 @@ class _EventsPageState extends ConsumerState<EventsPage> {
             child: RefreshIndicator(
               onRefresh: () => refreshTravelData(ref),
               child: StreamBuilder<List<EventItem>>(
-              stream: discovery.promoteTownsAndEvents,
-              builder: (context, snap) {
-                final all = snap.data ?? const <EventItem>[];
-                final filtered = _filter(all, labels);
-                final events = _applyView(filtered);
-                if (events.isEmpty) {
-                  if (snap.connectionState == ConnectionState.waiting) {
-                    return const _EventListSkeleton();
-                  }
-                  return ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(24, 72, 24, 96),
-                    children: [
-                      Column(
-                        children: [
-                          Icon(
-                            Icons.event_busy,
-                            size: 40,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            _view == _EventsView.thisMonth
-                                ? 'No events left this month.'
-                                : 'No events match your search.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                          if (_view == _EventsView.thisMonth)
-                            TextButton(
-                              onPressed: () => setState(
-                                () => _view = _EventsView.upcoming,
-                              ),
-                              child: Text(
-                                'See all upcoming events',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.primary,
+                stream: discovery.promoteTownsAndEvents,
+                builder: (context, snap) {
+                  final all = snap.data ?? const <EventItem>[];
+                  final filtered = _filter(all, labels);
+                  final events = _applyView(filtered);
+                  if (events.isEmpty) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const _EventListSkeleton();
+                    }
+                    return ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(24, 72, 24, 96),
+                      children: [
+                        Column(
+                          children: [
+                            Icon(
+                              Icons.event_busy,
+                              size: 40,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _view == _EventsView.thisMonth
+                                  ? 'No events left this month.'
+                                  : 'No events match your search.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: scheme.onSurfaceVariant),
+                            ),
+                            if (_view == _EventsView.thisMonth)
+                              TextButton(
+                                onPressed: () => setState(
+                                  () => _view = _EventsView.upcoming,
+                                ),
+                                child: Text(
+                                  'See all upcoming events',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.primary,
+                                  ),
                                 ),
                               ),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+                  if (_view == _EventsView.calendar) {
+                    return _buildCalendarAgenda(events, labels, saved);
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    itemCount: events.length,
+                    itemBuilder: (_, i) {
+                      final e = events[i];
+                      return StaggeredFadeIn(
+                        key: ValueKey('event-${e.id}'),
+                        index: i,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: SizedBox(
+                            height: 244,
+                            child: EventCard(
+                              title: e.title,
+                              municipality: labels.municipality(
+                                e.municipalityId,
+                              ),
+                              date: dateFormat.format(e.startDate),
+                              category: labels.category(e.categoryId),
+                              categoryKey: labels.category(e.categoryId),
+                              municipalityKey: labels.municipality(
+                                e.municipalityId,
+                              ),
+                              imageUrl: e.imageUrl,
+                              dateBadge: _badgeFormat
+                                  .format(e.startDate)
+                                  .toUpperCase(),
+                              showMunicipalityTag: true,
+                              isPromoted: e.promotionWeight > 1.0,
+                              isFeatured: e.isFeatured,
+                              promotionReason: eventPromotionReason(
+                                event: e,
+                                isInterestMatch: false,
+                                visitCount: 0,
+                              ),
+                              isSaved: saved.isEventSaved(e.id),
+                              onToggleSave: () => _toggleSavedEvent(e),
+                              onTap: () => context.push('/event/${e.id}'),
                             ),
-                        ],
-                      ),
-                    ],
-                  );
-                }
-                if (_view == _EventsView.calendar) {
-                  return _buildCalendarAgenda(events, labels, saved);
-                }
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  itemCount: events.length,
-                  itemBuilder: (_, i) {
-                    final e = events[i];
-                    return StaggeredFadeIn(
-                      key: ValueKey('event-${e.id}'),
-                      index: i,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: SizedBox(
-                          height: 244,
-                          child: EventCard(
-                            title: e.title,
-                            municipality: labels.municipality(e.municipalityId),
-                            date: dateFormat.format(e.startDate),
-                            category: labels.category(e.categoryId),
-                            categoryKey: labels.category(e.categoryId),
-                            municipalityKey: labels.municipality(
-                              e.municipalityId,
-                            ),
-                            imageUrl: e.imageUrl,
-                            dateBadge: _badgeFormat
-                                .format(e.startDate)
-                                .toUpperCase(),
-                            showMunicipalityTag: true,
-                            isPromoted: e.promotionWeight > 1.0,
-                            isFeatured: e.isFeatured,
-                            promotionReason: eventPromotionReason(
-                              event: e,
-                              isInterestMatch: false,
-                              visitCount: 0,
-                            ),
-                            isSaved: saved.isEventSaved(e.id),
-                            onToggleSave: () => _toggleSavedEvent(e),
-                            onTap: () => context.push('/event/${e.id}'),
                           ),
                         ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/submit/event'),
-        icon: const Icon(Icons.add),
-        label: const Text('Add Event'),
-        backgroundColor: const Color(0xFFFFC800),
-        foregroundColor: const Color(0xFF033300),
       ),
     );
   }
@@ -547,17 +543,16 @@ class _EventsPageState extends ConsumerState<EventsPage> {
   }
 
   /// Applies the Upcoming / This Month / Calendar scope on top of filters.
+  ///
+  /// UX-013: "Upcoming" means not yet concluded in Philippine time — ongoing
+  /// events lead, future events follow, and past events are excluded using
+  /// `end_date` (not the start date).
   List<EventItem> _applyView(List<EventItem> events) {
-    if (_view != _EventsView.thisMonth) return events;
-    final now = DateTime.now();
-    return events
-        .where(
-          (e) =>
-              e.startDate.year == now.year && e.startDate.month == now.month,
-        )
-        .toList();
+    final live = EventDates.active(events);
+    if (_view != _EventsView.thisMonth) return live;
+    final month = EventDates.now();
+    return live.where((e) => EventDates.overlapsMonth(e, month)).toList();
   }
-
 
   List<MapEntry<String, String>> _sorted(Map<String, String> source) {
     final entries = source.entries.toList()

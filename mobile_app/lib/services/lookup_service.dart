@@ -20,12 +20,33 @@ class LookupTables {
 
   String municipality(String? id) {
     if (id == null || id.isEmpty) return 'Rizal';
-    return municipalityNames[id] ?? 'Rizal';
+    final live = municipalityNames[id];
+    if (live != null && live.isNotEmpty) return live;
+    // Before the reference tables finish loading (or when a record points at a
+    // seed id), still show a readable town instead of the raw key (UX-015).
+    final seed = RizalMunicipalities.byId(id);
+    if (seed != null) return seed.name;
+    return _readable(id, fallback: 'Rizal');
   }
 
   String category(String? id) {
     if (id == null || id.isEmpty) return 'General';
-    return categoryNames[id] ?? 'General';
+    final live = categoryNames[id];
+    if (live != null && live.isNotEmpty) return live;
+    // UX-015: convert values such as `unique_food` into "Unique Food" while
+    // preserving the identifier used for filtering.
+    final seed = TourismCategories.byId(id);
+    if (seed != null) return seed.name;
+    return _readable(id, fallback: 'General');
+  }
+
+  static String _readable(String raw, {required String fallback}) {
+    final words = raw.replaceAll(RegExp(r'[_-]+'), ' ').trim();
+    if (words.isEmpty) return fallback;
+    return words
+        .split(' ')
+        .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+        .join(' ');
   }
 }
 
@@ -43,8 +64,9 @@ class SupabaseLookupService implements LookupService {
     );
 
     try {
-      final municipalities =
-          await client.from('municipalities').select('id,name');
+      final municipalities = await client
+          .from('municipalities')
+          .select('id,name');
       for (final row in municipalities) {
         final id = row['id'] as String?;
         final name = row['name'] as String?;
@@ -82,7 +104,8 @@ class MockLookupService implements LookupService {
           municipality.id: municipality.name,
       },
       categoryNames: {
-        for (final category in TourismCategories.all) category.id: category.name,
+        for (final category in TourismCategories.all)
+          category.id: category.name,
       },
     );
   }
