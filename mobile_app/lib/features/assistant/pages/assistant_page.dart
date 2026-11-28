@@ -635,12 +635,26 @@ class _ChatBubble extends ConsumerWidget {
                         ),
                       )
                     else
-                      _AssistantRichText(
-                        text: message.text,
-                        isError: message.isError,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _AssistantRichText(
+                            text: message.answer,
+                            isError: message.isError,
+                          ),
+                          if (!message.isError)
+                            _AnswerWarnings(warnings: message.warnings),
+                          if (!message.isError &&
+                              (message.details ?? '').trim().isNotEmpty)
+                            _ExpandableDetails(details: message.details!),
+                          if (!message.isError && message.references.isNotEmpty)
+                            _CitationBadges(references: message.references),
+                        ],
                       ),
                     if (!isUser &&
                         !message.isError &&
+                        message.references.isEmpty &&
                         (message.sources ?? []).isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text(
@@ -681,6 +695,194 @@ class _ChatBubble extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Travel-safety and verification warnings that accompany an answer. Gold
+/// callout instead of body copy so they are read before the visitor travels.
+class _AnswerWarnings extends StatelessWidget {
+  final List<String> warnings;
+
+  const _AnswerWarnings({required this.warnings});
+
+  @override
+  Widget build(BuildContext context) {
+    if (warnings.isEmpty) return const SizedBox.shrink();
+    final isDark = context.tuklasIsDark;
+    final foreground = isDark
+        ? const Color(0xFFFFE1B3)
+        : const Color(0xFF6B4300);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF322410) : const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.tuklasGold.withValues(alpha: 0.65)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.info_outline, size: 13, color: foreground),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Before you travel',
+                  style: GoogleFonts.plusJakartaSans(
+                    color: foreground,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          for (final warning in warnings)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text.rich(
+                TextSpan(
+                  style: GoogleFonts.inter(
+                    color: foreground,
+                    fontSize: 11.5,
+                    height: 1.45,
+                  ),
+                  children: _AssistantRichText._spans(warning, foreground),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small numbered citation badges, one per verified record or guide section
+/// the answer drew on. They appear inline under the summary, keeping the
+/// provenance visible without a wall of source text.
+class _CitationBadges extends StatelessWidget {
+  final List<ChatReference> references;
+
+  const _CitationBadges({required this.references});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (var index = 0; index < references.length; index++)
+            _CitationBadge(number: index + 1, reference: references[index]),
+        ],
+      ),
+    );
+  }
+}
+
+class _CitationBadge extends StatelessWidget {
+  final int number;
+  final ChatReference reference;
+
+  const _CitationBadge({required this.number, required this.reference});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: reference.display,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 190),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        decoration: BoxDecoration(
+          color: context.tuklasGoldTint,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: context.tuklasGold.withValues(alpha: 0.55)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '[$number]',
+              style: GoogleFonts.plusJakartaSans(
+                color: context.tuklasForestInk,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                reference.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  color: context.tuklasInk,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Long-form answer section with a local See More / See Less toggle. Expanding
+/// only reveals text already received — no extra API call, no extra credits.
+class _ExpandableDetails extends StatefulWidget {
+  final String details;
+
+  const _ExpandableDetails({required this.details});
+
+  @override
+  State<_ExpandableDetails> createState() => _ExpandableDetailsState();
+}
+
+class _ExpandableDetailsState extends State<_ExpandableDetails> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_expanded) ...[
+          const SizedBox(height: 2),
+          _AssistantRichText(text: widget.details, isError: false),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            icon: Icon(
+              _expanded ? Icons.expand_less : Icons.expand_more,
+              size: 16,
+            ),
+            label: Text(_expanded ? 'See Less' : 'See More'),
+            style: TextButton.styleFrom(
+              foregroundColor: context.tuklasForestInk,
+              textStyle: GoogleFonts.plusJakartaSans(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
