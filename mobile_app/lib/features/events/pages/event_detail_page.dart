@@ -28,11 +28,14 @@ class EventDetailPage extends ConsumerWidget {
   const EventDetailPage({super.key, required this.eventId});
 
   static const Color forest = Color(0xFF033300);
-  static const Color cream = Color(0xFFF7F6F2);
   static const Color sage = Color(0xFFDCE8DC);
   static const Color actionGreen = Color(0xFF2E7D32);
   static const Color navy = Color(0xFF1B2C6B);
   static const Color gold = Color(0xFFFFC800);
+
+  /// Bright brand gold for Dark Mode chips and controls: it clears the slate
+  /// surfaces with 4.5:1+ contrast while staying on-brand.
+  static const Color brightGold = Color(0xFFF4B400);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,16 +51,20 @@ class EventDetailPage extends ConsumerWidget {
 
     if (matches.isEmpty && savedMatches.isEmpty) {
       return Scaffold(
-        backgroundColor: cream,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(title: const Text('Event')),
         body: feed.isLoading
-            ? const Center(child: CircularProgressIndicator(color: forest))
+            ? Center(
+                child: CircularProgressIndicator(
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              )
             : const Center(child: Text('Event not found.')),
       );
     }
     final event = matches.isNotEmpty ? matches.first : savedMatches.first;
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: _buildBody(context, ref, event, labels, events),
     );
   }
@@ -127,11 +134,26 @@ class EventDetailPage extends ConsumerWidget {
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: Material(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      shape: const CircleBorder(),
+                      // Solid circular chip over the hero photo: white with
+                      // forest ink by day, slate with a gold ring and gold arrow
+                      // at night, so the back button never blends into the
+                      // darkened image.
+                      color: context.tuklasIsDark
+                          ? const Color(0xFF1A2420).withValues(alpha: 0.94)
+                          : Colors.white.withValues(alpha: 0.94),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: context.tuklasIsDark
+                              ? brightGold.withValues(alpha: 0.8)
+                              : Colors.transparent,
+                        ),
+                      ),
                       child: IconButton(
                         tooltip: 'Back',
-                        icon: const Icon(Icons.arrow_back, color: forest),
+                        icon: Icon(
+                          Icons.arrow_back,
+                          color: context.tuklasIsDark ? brightGold : forest,
+                        ),
                         onPressed: () {
                           if (context.canPop()) {
                             context.pop();
@@ -159,13 +181,18 @@ class EventDetailPage extends ConsumerWidget {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: navy,
+                  // Deep navy with white ink in Light Mode; bright gold with
+                  // near-black ink in Dark Mode so the status chip keeps its
+                  // contrast against the slate page.
+                  color: context.tuklasIsDark ? brightGold : navy,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   event.isOngoing ? 'Ongoing' : 'Upcoming',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.tuklasIsDark
+                        ? const Color(0xFF2B1D00)
+                        : Colors.white,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.3,
@@ -175,8 +202,8 @@ class EventDetailPage extends ConsumerWidget {
               const SizedBox(height: 10),
               Text(
                 event.title.toUpperCase(),
-                style: const TextStyle(
-                  color: Color(0xFF111111),
+                style: TextStyle(
+                  color: context.tuklasInk,
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.6,
@@ -229,8 +256,17 @@ class EventDetailPage extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: sage,
+                  // Sage panel by day, recessed slate panel at night: both keep
+                  // a 1px edge so the RSVP card still reads as a card.
+                  color: context.tuklasIsDark
+                      ? context.tuklasSurfaceAlt
+                      : sage,
                   borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: context.tuklasIsDark
+                        ? context.tuklasHairline.withValues(alpha: 0.6)
+                        : const Color(0xFFC9DCC6),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,13 +276,22 @@ class EventDetailPage extends ConsumerWidget {
                         Container(
                           width: 40,
                           height: 40,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: context.tuklasIsDark
+                                ? const Color(0xFF24352C)
+                                : Colors.white,
                             shape: BoxShape.circle,
+                            border: Border.all(
+                              color: context.tuklasIsDark
+                                  ? context.tuklasScheme.primary.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : const Color(0xFFC9DCC6),
+                            ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.groups,
-                            color: forest,
+                            color: context.tuklasForestInk,
                             size: 22,
                           ),
                         ),
@@ -258,19 +303,19 @@ class EventDetailPage extends ConsumerWidget {
                               AnimatedCount(
                                 value: rsvp.goingCount(event.id),
                                 suffix: ' people going',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: forest,
+                                  color: context.tuklasForestInk,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               AnimatedCount(
                                 value: rsvp.interestedCount(event.id),
                                 suffix: ' people interested',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: Color(0xFF4F6B4D),
+                                  color: context.tuklasMuted,
                                 ),
                               ),
                             ],
@@ -332,7 +377,10 @@ class EventDetailPage extends ConsumerWidget {
                                 side: BorderSide(
                                   color: isSaved
                                       ? context.tuklasForestInk
-                                      : context.tuklasHairline,
+                                      : (context.tuklasIsDark
+                                            ? context.tuklasScheme.primary
+                                                  .withValues(alpha: 0.55)
+                                            : context.tuklasHairline),
                                   width: 1.4,
                                 ),
                                 shape: RoundedRectangleBorder(
@@ -355,8 +403,12 @@ class EventDetailPage extends ConsumerWidget {
                                 style: TextStyle(fontSize: 12.5),
                               ),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: actionGreen,
-                                foregroundColor: Colors.white,
+                                backgroundColor: context.tuklasIsDark
+                                    ? context.tuklasScheme.primary
+                                    : actionGreen,
+                                foregroundColor: context.tuklasIsDark
+                                    ? context.tuklasScheme.onPrimary
+                                    : Colors.white,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
@@ -371,7 +423,7 @@ class EventDetailPage extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    Container(height: 1, color: const Color(0xFFC9DCC6)),
+                    Container(height: 1, color: context.tuklasHairline),
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -397,9 +449,9 @@ class EventDetailPage extends ConsumerWidget {
                             '($reviewCount reviews)',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF4F6B4D),
+                              color: context.tuklasMuted,
                             ),
                           ),
                         ),
@@ -474,10 +526,10 @@ class EventDetailPage extends ConsumerWidget {
                             'from Shaw Blvd or Cubao, then take a tricycle to '
                             '$venue.',
                   softWrap: true,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     height: 1.5,
-                    color: Color(0xFF2A2A2A),
+                    color: context.tuklasInk,
                   ),
                 ),
               ),
@@ -589,9 +641,9 @@ class EventDetailPage extends ConsumerWidget {
                           ),
                           Text(
                             contact,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF6B6B6B),
+                              color: context.tuklasMuted,
                             ),
                           ),
                         ],
@@ -609,12 +661,12 @@ class EventDetailPage extends ConsumerWidget {
               // ---- Related events ------------------------------------------
               if (related.isNotEmpty) ...[
                 const SizedBox(height: 22),
-                const Text(
+                Text(
                   'You may also be interested in',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF111111),
+                    color: context.tuklasInk,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -893,10 +945,17 @@ class _DetailRow extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFE7F0E4),
+                color: context.tuklasIsDark
+                    ? const Color(0xFF24352C)
+                    : const Color(0xFFE7F0E4),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: context.tuklasIsDark
+                      ? context.tuklasScheme.primary.withValues(alpha: 0.35)
+                      : Colors.transparent,
+                ),
               ),
-              child: Icon(icon, color: EventDetailPage.forest, size: 21),
+              child: Icon(icon, color: context.tuklasForestInk, size: 21),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -905,9 +964,9 @@ class _DetailRow extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF7A7A7A),
+                      color: context.tuklasMuted,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -924,11 +983,7 @@ class _DetailRow extends StatelessWidget {
               ),
             ),
             if (onTap != null)
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: Color(0xFF9A9A9A),
-              ),
+              Icon(Icons.chevron_right, size: 18, color: context.tuklasMuted),
           ],
         ),
       ),
@@ -950,21 +1005,27 @@ class _InfoBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFE7F0E4),
+        color: context.tuklasIsDark
+            ? context.tuklasScheme.primary.withValues(alpha: 0.14)
+            : const Color(0xFFE7F0E4),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFCFE0CB)),
+        border: Border.all(
+          color: context.tuklasIsDark
+              ? context.tuklasScheme.primary.withValues(alpha: 0.45)
+              : const Color(0xFFCFE0CB),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: EventDetailPage.forest),
+          Icon(icon, size: 13, color: context.tuklasForestInk),
           const SizedBox(width: 5),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: EventDetailPage.forest,
+              color: context.tuklasForestInk,
             ),
           ),
         ],
@@ -994,12 +1055,20 @@ class _RsvpChip extends StatelessWidget {
       curve: Curves.easeOut,
       height: 36,
       decoration: BoxDecoration(
-        color: selected ? EventDetailPage.actionGreen : context.tuklasSurface,
+        color: selected
+            ? (context.tuklasIsDark
+                  ? context.tuklasScheme.primary
+                  : EventDetailPage.actionGreen)
+            : context.tuklasSurface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: selected
-              ? EventDetailPage.actionGreen
-              : const Color(0xFFB9CDB6),
+              ? (context.tuklasIsDark
+                    ? context.tuklasScheme.primary
+                    : EventDetailPage.actionGreen)
+              : (context.tuklasIsDark
+                    ? context.tuklasScheme.primary.withValues(alpha: 0.5)
+                    : const Color(0xFFB9CDB6)),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1020,7 +1089,11 @@ class _RsvpChip extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : EventDetailPage.forest,
+                      color: selected
+                          ? (context.tuklasIsDark
+                                ? context.tuklasScheme.onPrimary
+                                : Colors.white)
+                          : context.tuklasForestInk,
                     ),
                   ),
                 ),
@@ -1028,12 +1101,14 @@ class _RsvpChip extends StatelessWidget {
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOut,
                   child: selected
-                      ? const Padding(
-                          padding: EdgeInsets.only(left: 4),
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 4),
                           child: Icon(
                             Icons.check,
                             size: 14,
-                            color: Colors.white,
+                            color: context.tuklasIsDark
+                                ? context.tuklasScheme.onPrimary
+                                : Colors.white,
                           ),
                         )
                       : const SizedBox.shrink(),
@@ -1097,7 +1172,11 @@ class _HeartButtonState extends State<_HeartButton> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: liked ? const Color(0xFFE59A9A) : const Color(0xFFB9CDB6),
+              color: liked
+                  ? const Color(0xFFE59A9A)
+                  : (context.tuklasIsDark
+                        ? context.tuklasScheme.primary.withValues(alpha: 0.5)
+                        : const Color(0xFFB9CDB6)),
               width: 1.2,
             ),
           ),
@@ -1111,7 +1190,7 @@ class _HeartButtonState extends State<_HeartButton> {
                 child: Icon(
                   liked ? Icons.favorite : Icons.favorite_border,
                   size: 18,
-                  color: liked ? Colors.redAccent : const Color(0xFF6B6B6B),
+                  color: liked ? Colors.redAccent : context.tuklasMuted,
                 ),
               ),
               const SizedBox(width: 6),
@@ -1121,7 +1200,7 @@ class _HeartButtonState extends State<_HeartButton> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: liked ? Colors.redAccent : const Color(0xFF4F6B4D),
+                  color: liked ? Colors.redAccent : context.tuklasForestInk,
                 ),
               ),
             ],
@@ -1188,13 +1267,13 @@ class _ReviewsSection extends ConsumerWidget {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Community Reviews',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF111111),
+                  color: context.tuklasInk,
                 ),
               ),
             ),
@@ -1251,10 +1330,10 @@ class _RatingSummary extends StatelessWidget {
       children: [
         Text(
           rating.toStringAsFixed(1),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 30,
             fontWeight: FontWeight.w800,
-            color: Color(0xFF111111),
+            color: context.tuklasInk,
           ),
         ),
         const SizedBox(width: 10),
@@ -1265,7 +1344,7 @@ class _RatingSummary extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               '$count reviews',
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF7A7A7A)),
+              style: TextStyle(fontSize: 11.5, color: context.tuklasMuted),
             ),
           ],
         ),
@@ -1344,7 +1423,11 @@ class _ReviewCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFF6DA),
+                        // Warm gold wash by day, translucent gold at night, so
+                        // the score chip keeps its contrast on the slate card.
+                        color: context.tuklasIsDark
+                            ? context.tuklasGoldTint
+                            : const Color(0xFFFFF6DA),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -1358,10 +1441,12 @@ class _ReviewCard extends StatelessWidget {
                           const SizedBox(width: 2),
                           Text(
                             '${review.rating}.0',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF8A6A00),
+                              color: context.tuklasIsDark
+                                  ? const Color(0xFFFFD666)
+                                  : const Color(0xFF8A6A00),
                             ),
                           ),
                         ],
@@ -1372,10 +1457,10 @@ class _ReviewCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   review.text,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
-                    color: Color(0xFF3A3A3A),
+                    color: context.tuklasInk,
                   ),
                 ),
               ],
@@ -1513,10 +1598,10 @@ class _InlineReviewComposerState extends ConsumerState<_InlineReviewComposer> {
               const Spacer(),
               Text(
                 '$_rating/5',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF6B6B6B),
+                  color: context.tuklasMuted,
                 ),
               ),
             ],
@@ -1563,11 +1648,11 @@ class _InlineReviewComposerState extends ConsumerState<_InlineReviewComposer> {
               counterStyle: const TextStyle(fontSize: 10),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFDADFDA)),
+                borderSide: BorderSide(color: context.tuklasHairline),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFDADFDA)),
+                borderSide: BorderSide(color: context.tuklasHairline),
               ),
             ),
           ),
@@ -1576,19 +1661,19 @@ class _InlineReviewComposerState extends ConsumerState<_InlineReviewComposer> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                Icon(
                   Icons.error_outline,
                   size: 15,
-                  color: Color(0xFFB3261E),
+                  color: context.tuklasScheme.error,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     _error!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
-                      color: Color(0xFFB3261E),
+                      color: context.tuklasScheme.error,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1603,20 +1688,26 @@ class _InlineReviewComposerState extends ConsumerState<_InlineReviewComposer> {
             child: ElevatedButton(
               onPressed: _submitting ? null : _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: EventDetailPage.actionGreen,
-                foregroundColor: Colors.white,
+                backgroundColor: context.tuklasIsDark
+                    ? context.tuklasScheme.primary
+                    : EventDetailPage.actionGreen,
+                foregroundColor: context.tuklasIsDark
+                    ? context.tuklasScheme.onPrimary
+                    : Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(22),
                 ),
               ),
               child: _submitting
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: context.tuklasIsDark
+                            ? context.tuklasScheme.onPrimary
+                            : Colors.white,
                       ),
                     )
                   : Text(
@@ -1709,19 +1800,20 @@ class _RelatedCard extends StatelessWidget {
                       event.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
+                        color: context.tuklasInk,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.place_outlined,
                           size: 12,
-                          color: Color(0xFF7A7A7A),
+                          color: context.tuklasMuted,
                         ),
                         const SizedBox(width: 3),
                         Expanded(
@@ -1729,9 +1821,9 @@ class _RelatedCard extends StatelessWidget {
                             '$municipality · Rizal',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
-                              color: Color(0xFF7A7A7A),
+                              color: context.tuklasMuted,
                             ),
                           ),
                         ),
@@ -1748,9 +1840,10 @@ class _RelatedCard extends StatelessWidget {
                         const SizedBox(width: 2),
                         Text(
                           rating.toStringAsFixed(1),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
+                            color: context.tuklasInk,
                           ),
                         ),
                       ],
@@ -1900,7 +1993,7 @@ class _ReviewsSheet extends ConsumerWidget {
             width: 42,
             height: 4,
             decoration: BoxDecoration(
-              color: const Color(0xFFCFCFCF),
+              color: context.tuklasHairline,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -1970,8 +2063,12 @@ class _ReviewsSheet extends ConsumerWidget {
                   icon: const Icon(Icons.edit_note, size: 19),
                   label: const Text('Write a review'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: EventDetailPage.actionGreen,
-                    foregroundColor: Colors.white,
+                    backgroundColor: context.tuklasIsDark
+                        ? context.tuklasScheme.primary
+                        : EventDetailPage.actionGreen,
+                    foregroundColor: context.tuklasIsDark
+                        ? context.tuklasScheme.onPrimary
+                        : Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(23),
@@ -2146,7 +2243,7 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
                 width: 42,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFCFCFCF),
+                  color: context.tuklasHairline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -2167,9 +2264,9 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Text(
+                Text(
                   'Your rating',
-                  style: TextStyle(fontSize: 12.5, color: Color(0xFF6B6B6B)),
+                  style: TextStyle(fontSize: 12.5, color: context.tuklasMuted),
                 ),
                 const SizedBox(width: 8),
                 for (var i = 1; i <= 5; i++)
@@ -2216,11 +2313,11 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
                 fillColor: context.tuklasSurface,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFDADFDA)),
+                  borderSide: BorderSide(color: context.tuklasHairline),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFDADFDA)),
+                  borderSide: BorderSide(color: context.tuklasHairline),
                 ),
               ),
             ),
@@ -2229,19 +2326,19 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline,
                     size: 16,
-                    color: Color(0xFFB3261E),
+                    color: context.tuklasScheme.error,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       _error!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.4,
-                        color: Color(0xFFB3261E),
+                        color: context.tuklasScheme.error,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -2256,20 +2353,26 @@ class _WriteReviewSheetState extends ConsumerState<_WriteReviewSheet> {
               child: ElevatedButton(
                 onPressed: _submitting ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: EventDetailPage.actionGreen,
-                  foregroundColor: Colors.white,
+                  backgroundColor: context.tuklasIsDark
+                      ? context.tuklasScheme.primary
+                      : EventDetailPage.actionGreen,
+                  foregroundColor: context.tuklasIsDark
+                      ? context.tuklasScheme.onPrimary
+                      : Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(24),
                   ),
                 ),
                 child: _submitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 20,
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.tuklasIsDark
+                              ? context.tuklasScheme.onPrimary
+                              : Colors.white,
                         ),
                       )
                     : Text(

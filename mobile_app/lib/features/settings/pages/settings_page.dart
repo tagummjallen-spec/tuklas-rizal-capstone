@@ -184,7 +184,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     const SizedBox(height: 8),
                     const _ThemeSelector(),
-                    const Divider(height: 22),
+                    const SizedBox(height: 10),
+                    const _SettingsHairline(),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         const Expanded(
@@ -240,7 +242,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         style: TextStyle(fontSize: 13, color: scheme.onSurface),
                       ),
                     ),
-                    const Divider(height: 22),
+                    const _SettingsHairline(),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       value: settings.highContrast,
@@ -282,7 +284,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       onChanged: settings.setEventReminders,
                     ),
-                    const Divider(height: 1),
+                    const _SettingsHairline(),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       value: settings.newEventsInMyArea,
@@ -400,7 +402,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               }
                             },
                     ),
-                    const Divider(height: 1),
+                    const _SettingsHairline(),
                     const _DemoTownEntryPicker(),
                   ],
                 ),
@@ -453,7 +455,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       // key twice and crash the navigator.
                       onTap: () => context.push('/contact'),
                     ),
-                    const Divider(height: 1),
+                    const _SettingsHairline(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.replay, color: scheme.primary),
@@ -504,7 +506,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               }
                             },
                     ),
-                    const Divider(height: 1),
+                    const _SettingsHairline(),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.info_outline, color: scheme.primary),
@@ -557,6 +559,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 }
 
+/// Low-opacity 1px rule that separates rows inside a settings card.
+class _SettingsHairline extends StatelessWidget {
+  const _SettingsHairline();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.10),
+    );
+  }
+}
+
 class _SettingsCard extends StatelessWidget {
   final String title;
   final List<Widget> children;
@@ -567,19 +583,21 @@ class _SettingsCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: isDark
-            ? Border.all(color: scheme.outline.withValues(alpha: 0.45))
-            : null,
+        borderRadius: BorderRadius.circular(18),
+        // A hairline edge in both appearances: it defines the card in Light
+        // Mode without a heavy shadow, and lifts it off the dark scaffold.
+        border: Border.all(
+          color: scheme.outline.withValues(alpha: isDark ? 0.45 : 0.10),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -591,11 +609,18 @@ class _SettingsCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
+              letterSpacing: 1.0,
               color: scheme.primary,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          // Subtle rule under the section label, matching the row separators.
+          Divider(
+            height: 14,
+            thickness: 1,
+            color: scheme.outline.withValues(alpha: 0.10),
+          ),
+          const SizedBox(height: 2),
           ...children,
         ],
       ),

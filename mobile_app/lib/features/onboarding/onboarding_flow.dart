@@ -607,7 +607,10 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
       body: PageView(
         controller: _pageController,
         onPageChanged: _onPageChanged,
-        physics: const BouncingScrollPhysics(),
+        // Locked: steps advance only through "Let's Get Started", "Continue",
+        // "Skip for now" and the back arrow, so no accidental mid-swipe state
+        // can leave the flow between pages.
+        physics: const NeverScrollableScrollPhysics(),
         children: [
           _buildSplashPage(),
           _buildWelcomePage(),

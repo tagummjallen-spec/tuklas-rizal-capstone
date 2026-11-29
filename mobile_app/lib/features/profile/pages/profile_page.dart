@@ -124,409 +124,228 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       value: _systemBarStyle,
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        body: ListView(
+        body: CustomScrollView(
           controller: _scrollCtrl,
-          padding: EdgeInsets.zero,
-          children: [
-            _buildIdentityHeader(user),
-            // The avatar straddles the header edge, so leave room for its
-            // lower half before the stats card.
-            const SizedBox(height: 46),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _ActivityStatsRow(
-                savedEvents: saved.savedEvents.length,
-                placesFollowed: saved.savedPois.length,
-                inquiriesSent: inquiries.length,
-                onSaved: () => context.go('/saved'),
-                onPlaces: () => context.go('/saved'),
-                onInquiries: user == null
-                    ? () => context.push('/login')
-                    : () => context.go('/coordinators'),
+          slivers: [
+            // Pinned identity header: the avatar, the display name and the
+            // camera badge stay anchored at the top while the cards scroll
+            // underneath, collapsing into a compact avatar + name bar.
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _ProfileIdentityHeaderDelegate(
+                topInset: MediaQuery.paddingOf(context).top,
+                user: user,
+                avatarUrl: _avatarOverride ?? user?.avatarUrl,
+                uploadingAvatar: _uploadingAvatar,
+                onBack: () =>
+                    context.canPop() ? context.pop() : context.go('/'),
+                onSettings: () => context.push('/settings'),
+                onEdit: () => user == null
+                    ? context.push('/login')
+                    : _openEditSheet(user),
+                onCamera: () => _pickAvatar(user),
               ),
             ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _ProfileSectionCard(
-                    title: 'ABOUT',
-                    action: _SectionAction(
-                      label: user == null ? 'Sign in' : 'Edit',
-                      onTap: () => user == null
-                          ? context.push('/login')
-                          : _openEditSheet(user),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: _ActivityStatsRow(
+                  savedEvents: saved.savedEvents.length,
+                  placesFollowed: saved.savedPois.length,
+                  inquiriesSent: inquiries.length,
+                  onSaved: () => context.go('/saved'),
+                  onPlaces: () => context.go('/saved'),
+                  onInquiries: user == null
+                      ? () => context.push('/login')
+                      : () => context.go('/coordinators'),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                _ProfileSectionCard(
+                  title: 'ABOUT',
+                  action: _SectionAction(
+                    label: user == null ? 'Sign in' : 'Edit',
+                    onTap: () => user == null
+                        ? context.push('/login')
+                        : _openEditSheet(user),
+                  ),
+                  child: Text(
+                    (_bio == null || _bio!.isEmpty)
+                        ? (user == null
+                              ? 'Sign in and share a short introduction about yourself.'
+                              : 'No bio yet. Tap Edit to add one.')
+                        : _bio!,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.45,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
-                    child: Text(
-                      (_bio == null || _bio!.isEmpty)
-                          ? (user == null
-                                ? 'Sign in and share a short introduction about yourself.'
-                                : 'No bio yet. Tap Edit to add one.')
-                          : _bio!,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.45,
-                        color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+                // UX-001 / UX-003: travel style only. Home municipality is
+                // no longer part of the profile; residency is never required.
+                _ProfileSectionCard(
+                  title: 'TRAVEL STYLE',
+                  action: _SectionAction(
+                    label: user == null ? 'Sign in' : 'Edit',
+                    onTap: () => user == null
+                        ? context.push('/login')
+                        : _openEditSheet(user),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.hiking_outlined,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          hasTravelStyle
+                              ? _travelStyle!
+                              : 'Choose your travel style',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: hasTravelStyle
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: hasTravelStyle
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      if (hasTravelStyle)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _gold,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Explorer',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: _forest,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                _ProfileSectionCard(
+                  title: 'INTERESTS & PREFERENCES',
+                  action: _SectionAction(
+                    label: '+ Edit Interests',
+                    onTap: () => user == null
+                        ? context.push('/login')
+                        : _openEditSheet(user),
+                  ),
+                  child: interests.isEmpty
+                      ? Text(
+                          user == null
+                              ? 'Sign in or finish onboarding to pick your interests.'
+                              : 'No interests selected yet. Tap + Edit Interests.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      : Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: interests
+                              .map(
+                                (id) => _InterestPill(
+                                  label: _interestLabel(id),
+                                  onTap: user == null
+                                      ? () => context.push('/login')
+                                      : () => _openEditSheet(user),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                ),
+                _ProfileSectionCard(
+                  title: 'ACCOUNT & QUICK LINKS',
+                  child: Column(
+                    children: [
+                      _QuickLinkTile(
+                        icon: Icons.bookmark_outline,
+                        title: 'My Event Collection',
+                        subtitle: saved.savedEvents.isEmpty
+                            ? 'No saved events yet'
+                            : '${saved.savedEvents.length} saved · '
+                                  '${saved.savedEvents.first.title}',
+                        onTap: () => context.go('/saved'),
+                      ),
+                      const _QuickLinkDivider(),
+                      _QuickLinkTile(
+                        icon: Icons.forum_outlined,
+                        title: 'My Inquiries & Replies',
+                        subtitle: inquiries.isEmpty
+                            ? (user == null
+                                  ? 'Sign in to message a Tourism Coordinator'
+                                  : 'No inquiries sent yet')
+                            : '${inquiries.length} sent · $replied replied',
+                        onTap: user == null
+                            ? () => context.push('/login')
+                            : () => context.go('/coordinators'),
+                      ),
+                      const _QuickLinkDivider(),
+                      _QuickLinkTile(
+                        icon: Icons.settings_outlined,
+                        title: 'App Settings & Privacy',
+                        subtitle: 'Accessibility, notifications, and app info',
+                        onTap: () => context.push('/settings'),
+                      ),
+                      if (user != null) ...[
+                        const _QuickLinkDivider(),
+                        _QuickLinkTile(
+                          icon: Icons.logout,
+                          title: 'Sign Out',
+                          subtitle: 'Continue browsing as a guest',
+                          danger: true,
+                          onTap: () => confirmAndSignOut(context, ref),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (user == null)
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.push('/login'),
+                      icon: const Icon(Icons.login, size: 18),
+                      label: const Text('Sign in to save and sync'),
+                      // Colours come from the theme so the label and border
+                      // stay bright on the dark profile surface.
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: const StadiumBorder(),
                       ),
                     ),
                   ),
-                  // UX-001 / UX-003: travel style only. Home municipality is
-                  // no longer part of the profile; residency is never required.
-                  _ProfileSectionCard(
-                    title: 'TRAVEL STYLE',
-                    action: _SectionAction(
-                      label: user == null ? 'Sign in' : 'Edit',
-                      onTap: () => user == null
-                          ? context.push('/login')
-                          : _openEditSheet(user),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.hiking_outlined,
-                          size: 18,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            hasTravelStyle
-                                ? _travelStyle!
-                                : 'Choose your travel style',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: hasTravelStyle
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: hasTravelStyle
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        if (hasTravelStyle)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _gold,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: const Text(
-                              'Explorer',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: _forest,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  _ProfileSectionCard(
-                    title: 'INTERESTS & PREFERENCES',
-                    action: _SectionAction(
-                      label: '+ Edit Interests',
-                      onTap: () => user == null
-                          ? context.push('/login')
-                          : _openEditSheet(user),
-                    ),
-                    child: interests.isEmpty
-                        ? Text(
-                            user == null
-                                ? 'Sign in or finish onboarding to pick your interests.'
-                                : 'No interests selected yet. Tap + Edit Interests.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                          )
-                        : Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: interests
-                                .map(
-                                  (id) => _InterestPill(
-                                    label: _interestLabel(id),
-                                    onTap: user == null
-                                        ? () => context.push('/login')
-                                        : () => _openEditSheet(user),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                  ),
-                  _ProfileSectionCard(
-                    title: 'ACCOUNT & QUICK LINKS',
-                    child: Column(
-                      children: [
-                        _QuickLinkTile(
-                          icon: Icons.bookmark_outline,
-                          title: 'My Event Collection',
-                          subtitle: saved.savedEvents.isEmpty
-                              ? 'No saved events yet'
-                              : '${saved.savedEvents.length} saved · '
-                                    '${saved.savedEvents.first.title}',
-                          onTap: () => context.go('/saved'),
-                        ),
-                        const Divider(height: 1),
-                        _QuickLinkTile(
-                          icon: Icons.forum_outlined,
-                          title: 'My Inquiries & Replies',
-                          subtitle: inquiries.isEmpty
-                              ? (user == null
-                                    ? 'Sign in to message a Tourism Coordinator'
-                                    : 'No inquiries sent yet')
-                              : '${inquiries.length} sent · $replied replied',
-                          onTap: user == null
-                              ? () => context.push('/login')
-                              : () => context.go('/coordinators'),
-                        ),
-                        const Divider(height: 1),
-                        _QuickLinkTile(
-                          icon: Icons.settings_outlined,
-                          title: 'App Settings & Privacy',
-                          subtitle:
-                              'Accessibility, notifications, and app info',
-                          onTap: () => context.push('/settings'),
-                        ),
-                        if (user != null) ...[
-                          const Divider(height: 1),
-                          _QuickLinkTile(
-                            icon: Icons.logout,
-                            title: 'Sign Out',
-                            subtitle: 'Continue browsing as a guest',
-                            danger: true,
-                            onTap: () => confirmAndSignOut(context, ref),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (user == null)
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => context.push('/login'),
-                        icon: const Icon(Icons.login, size: 18),
-                        label: const Text('Sign in to save and sync'),
-                        // Colours come from the theme so the label and border
-                        // stay bright on the dark profile surface.
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          shape: const StadiumBorder(),
-                        ),
-                      ),
-                    ),
-                ],
+                ]),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Identity header with overlapping gold-ringed avatar
-  // ---------------------------------------------------------------------------
-  Widget _buildIdentityHeader(UserProfile? user) {
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.topCenter,
-      children: [
-        Container(
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF022600), Color(0xFF075A12)],
-            ),
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 56),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      tooltip: 'Back',
-                      onPressed: () =>
-                          context.canPop() ? context.pop() : context.go('/'),
-                    ),
-                    const Spacer(),
-                    const Text(
-                      'My Profile',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(
-                        Icons.settings_outlined,
-                        color: Colors.white,
-                      ),
-                      tooltip: 'App Settings',
-                      onPressed: () => context.push('/settings'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  user?.fullName ?? 'Guest Explorer',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  user?.email ?? 'Browsing as a guest',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, color: Colors.white70),
-                ),
-                // UX-002: tier 0 no longer carries a residency badge, so a
-                // regular account shows no role pill at all. LGU roles keep
-                // their official title.
-                if (user == null || user.roleTier >= 1) ...[
-                  const SizedBox(height: 9),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _gold,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      user?.roleTitle ?? 'Guest',
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        color: _forest,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ),
-                ],
-                if (user != null) ...[
-                  const SizedBox(height: 14),
-                  ElevatedButton.icon(
-                    onPressed: () => _openEditSheet(user),
-                    icon: const Icon(Icons.edit, size: 17),
-                    label: const Text('Edit Profile'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _gold,
-                      foregroundColor: _forest,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 11,
-                      ),
-                      shape: const StadiumBorder(),
-                      textStyle: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        // The avatar straddles the header's bottom edge.
-        Positioned(bottom: -46, child: _buildAvatar(user)),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Avatar
-  // ---------------------------------------------------------------------------
-  Widget _buildAvatar(UserProfile? user) {
-    final url = _avatarOverride ?? user?.avatarUrl;
-    return SizedBox(
-      width: 100,
-      height: 100,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: _gold,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: CircleAvatar(
-              radius: 46,
-              backgroundColor: const Color(0xFFE8F0E5),
-              backgroundImage: (url != null && url.isNotEmpty)
-                  ? NetworkImage(url)
-                  : null,
-              child: (url == null || url.isEmpty)
-                  ? const Icon(Icons.person, size: 46, color: _forest)
-                  : null,
-            ),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: GestureDetector(
-              onTap: _uploadingAvatar ? null : () => _pickAvatar(user),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: _forest,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                ),
-                child: _uploadingAvatar
-                    ? const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.camera_alt,
-                        size: 16,
-                        color: Colors.white,
-                      ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1139,12 +958,13 @@ class _QuickLinkTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        // 14px of vertical breathing room per row instead of a cramped 10.
+        padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 color: danger
                     ? (isDark
@@ -1153,46 +973,56 @@ class _QuickLinkTile extends StatelessWidget {
                     : (isDark
                           ? const Color(0xFF24352C)
                           : const Color(0xFFE8F0E5)),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: color.withValues(alpha: 0.16)),
               ),
               child: Icon(icon, size: 18, color: color),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: danger ? color : scheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 1,
+                    // Two lines: "Accessibility, notifications, and app info"
+                    // now wraps cleanly instead of truncating to "app i...".
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11.5,
+                      height: 1.3,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Icon(
               Icons.chevron_right,
               size: 20,
-              color: danger ? color : scheme.onSurfaceVariant,
+              color: (danger ? color : scheme.onSurfaceVariant).withValues(
+                alpha: 0.8,
+              ),
             ),
           ],
         ),
       ),
     );
   }
+
 }
 
 class _FieldLabel extends StatelessWidget {
@@ -1239,6 +1069,394 @@ class _InterestPill extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+/// Low-opacity hairline between rows, indented to line up with the row text.
+class _QuickLinkDivider extends StatelessWidget {
+  const _QuickLinkDivider();
+
+  static const double _indent = 52;
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: _indent,
+      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.10),
+    );
+  }
+}
+
+/// Pinned Profile identity header.
+///
+/// Shows the green identity card when expanded and shrinks into a compact bar
+/// that keeps the circular avatar, the display name and the camera badge
+/// anchored at the top of the screen while the cards scroll underneath.
+class _ProfileIdentityHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final double topInset;
+  final UserProfile? user;
+  final String? avatarUrl;
+  final bool uploadingAvatar;
+  final VoidCallback onBack;
+  final VoidCallback onSettings;
+  final VoidCallback onEdit;
+  final VoidCallback onCamera;
+
+  const _ProfileIdentityHeaderDelegate({
+    required this.topInset,
+    required this.user,
+    required this.avatarUrl,
+    required this.uploadingAvatar,
+    required this.onBack,
+    required this.onSettings,
+    required this.onEdit,
+    required this.onCamera,
+  });
+
+  static const Color _forest = Color(0xFF033300);
+  static const Color _gold = Color(0xFFFFC800);
+
+  /// Height of the expanded identity block below the toolbar.
+  static const double _identityHeight = 216;
+
+  @override
+  double get minExtent => topInset + kToolbarHeight;
+
+  @override
+  double get maxExtent => topInset + kToolbarHeight + _identityHeight;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final range = maxExtent - minExtent;
+    final collapse = range <= 0 ? 1.0 : (shrinkOffset / range).clamp(0.0, 1.0);
+    final showExpanded = (1 - collapse * 1.6).clamp(0.0, 1.0);
+    final showCompact = ((collapse - 0.45) / 0.55).clamp(0.0, 1.0);
+    final name = user?.fullName ?? 'Guest Explorer';
+    final subtitle = user?.email ?? 'Browsing as a guest';
+    final showRolePill = user == null || user!.roleTier >= 1;
+
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF022600), Color(0xFF075A12)],
+        ),
+      ),
+      child: Column(
+        children: [
+          SizedBox(height: topInset),
+          SizedBox(
+            height: kToolbarHeight,
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  tooltip: 'Back',
+                  onPressed: onBack,
+                ),
+                Expanded(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Opacity(
+                        opacity: showExpanded,
+                        child: const Text(
+                          'My Profile',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ),
+                      Opacity(
+                        opacity: showCompact,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _MiniAvatar(url: avatarUrl, radius: 15),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.settings_outlined,
+                    color: Colors.white,
+                  ),
+                  tooltip: 'App Settings',
+                  onPressed: onSettings,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Opacity(
+              opacity: showExpanded,
+              child: IgnorePointer(
+                ignoring: showExpanded < 0.9,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Center(
+                    child: SingleChildScrollView(
+                      physics: const NeverScrollableScrollPhysics(),
+                      clipBehavior: Clip.hardEdge,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _HeroAvatar(
+                            url: avatarUrl,
+                            uploading: uploadingAvatar,
+                            onTap: onCamera,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            name,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          if (showRolePill) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _gold,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                user?.roleTitle ?? 'Guest',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _forest,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          SizedBox(
+                            height: 30,
+                            child: user != null
+                                ? ElevatedButton.icon(
+                                    onPressed: onEdit,
+                                    icon: const Icon(Icons.edit, size: 14),
+                                    label: const Text('Edit Profile'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _gold,
+                                      foregroundColor: _forest,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                      textStyle: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  )
+                                : OutlinedButton.icon(
+                                    onPressed: onEdit,
+                                    icon: const Icon(Icons.login, size: 14),
+                                    label: const Text('Sign in to sync'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: _gold,
+                                      side: const BorderSide(
+                                        color: _gold,
+                                        width: 1.2,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                      textStyle: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _ProfileIdentityHeaderDelegate oldDelegate) {
+    return oldDelegate.topInset != topInset ||
+        oldDelegate.avatarUrl != avatarUrl ||
+        oldDelegate.uploadingAvatar != uploadingAvatar ||
+        oldDelegate.user?.id != user?.id ||
+        oldDelegate.user?.fullName != user?.fullName ||
+        oldDelegate.user?.email != user?.email ||
+        oldDelegate.user?.roleTitle != user?.roleTitle ||
+        oldDelegate.user?.roleTier != user?.roleTier;
+  }
+}
+
+/// Gold-ringed hero avatar with the camera badge used by the expanded header.
+class _HeroAvatar extends StatelessWidget {
+  final String? url;
+  final bool uploading;
+  final VoidCallback onTap;
+
+  const _HeroAvatar({
+    required this.url,
+    required this.uploading,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const double size = 78;
+    final hasPhoto = url != null && url!.isNotEmpty;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFC800),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: CircleAvatar(
+              radius: (size - 6) / 2,
+              backgroundColor: const Color(0xFFE8F0E5),
+              backgroundImage: hasPhoto ? NetworkImage(url!) : null,
+              child: hasPhoto
+                  ? null
+                  : const Icon(
+                      Icons.person,
+                      size: 34,
+                      color: Color(0xFF033300),
+                    ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: GestureDetector(
+              onTap: uploading ? null : onTap,
+              child: Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF033300),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: uploading
+                    ? const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.camera_alt,
+                        size: 14,
+                        color: Colors.white,
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small gold-ringed avatar shown in the collapsed sticky bar.
+class _MiniAvatar extends StatelessWidget {
+  final String? url;
+  final double radius;
+
+  const _MiniAvatar({required this.url, required this.radius});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto = url != null && url!.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(1.5),
+      decoration: const BoxDecoration(
+        color: Color(0xFFFFC800),
+        shape: BoxShape.circle,
+      ),
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: const Color(0xFFE8F0E5),
+        backgroundImage: hasPhoto ? NetworkImage(url!) : null,
+        child: hasPhoto
+            ? null
+            : Icon(
+                Icons.person,
+                size: radius,
+                color: const Color(0xFF033300),
+              ),
       ),
     );
   }
