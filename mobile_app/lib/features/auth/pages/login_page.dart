@@ -56,9 +56,9 @@ class _GoogleButton extends StatelessWidget {
               ),
         label: const Text('Continue with Google'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: const Color(0xFF1B1B1B),
-          backgroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFFDADCE0)),
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          backgroundColor: Theme.of(context).colorScheme.surface,
+          side: BorderSide(color: Theme.of(context).colorScheme.outline),
         ),
       ),
     );
@@ -85,8 +85,8 @@ class _PasswordChecklist extends StatelessWidget {
                   rule.satisfied ? Icons.check_circle : Icons.radio_button_unchecked,
                   size: 14,
                   color: rule.satisfied
-                      ? const Color(0xFF2E7D32)
-                      : const Color(0xFF9E9E9E),
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -94,8 +94,8 @@ class _PasswordChecklist extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     color: rule.satisfied
-                        ? const Color(0xFF2E7D32)
-                        : const Color(0xFF6B6B6B),
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: rule.satisfied
                         ? FontWeight.w600
                         : FontWeight.normal,
@@ -176,24 +176,34 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.person_add, size: 80, color: Color(0xFF033300)),
+        Icon(
+          Icons.person_add,
+          size: 80,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Join TuklasRizal',
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF033300),
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Start discovering Rizal with us.',
-          style: TextStyle(fontSize: 16, color: Color(0xFF6B6B6B)),
+          style: TextStyle(
+            fontSize: 16,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 32),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: Colors.red)),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
           const SizedBox(height: 12),
         ],
         TextField(
@@ -308,14 +318,18 @@ class _SignupPageState extends ConsumerState<SignupPage> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.mark_email_read, size: 80, color: Color(0xFF033300)),
+        Icon(
+          Icons.mark_email_read,
+          size: 80,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         const SizedBox(height: 24),
-        const Text(
+        Text(
           'Enter your 6-digit code',
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF033300),
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 8),
@@ -323,11 +337,17 @@ class _SignupPageState extends ConsumerState<SignupPage> {
           'We sent a verification code to ${_emailCtrl.text.trim()}. '
           'Enter it below to activate your TuklasRizal profile.',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: Color(0xFF6B6B6B)),
+          style: TextStyle(
+            fontSize: 14,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 24),
         if (_error != null) ...[
-          Text(_error!, style: const TextStyle(color: Colors.red)),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
           const SizedBox(height: 12),
         ],
         TextField(
@@ -630,7 +650,9 @@ class _OAuthCallbackPageState extends ConsumerState<OAuthCallbackPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const CircularProgressIndicator(color: Color(0xFF033300)),
+            CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary,
+            ),
             const SizedBox(height: 16),
             Text(_status, textAlign: TextAlign.center),
             const SizedBox(height: 20),
@@ -681,20 +703,23 @@ class _InterestOnboardingPageState extends ConsumerState<InterestOnboardingPage>
               children: [
                 const Icon(Icons.favorite, size: 64, color: Color(0xFFFFC800)),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'What interests you?',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF033300),
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Select your tourism categories so TuklasRizal can personalize '
                   'your discovery feed and "Promote Towns and Events."',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: Color(0xFF6B6B6B)),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -702,15 +727,20 @@ class _InterestOnboardingPageState extends ConsumerState<InterestOnboardingPage>
           Expanded(
             child: ListView.builder(
               itemCount: _categories.length,
-              itemBuilder: (_, i) {
+              itemBuilder: (context, i) {
                 final c = _categories[i];
                 final selected = _selected.contains(c.id);
+                // Forest-green category dots must follow the theme, otherwise
+                // they vanish into a dark surface.
+                final accent = c.color == const Color(0xFFFFC800)
+                    ? const Color(0xFFFFC800)
+                    : Theme.of(context).colorScheme.primary;
                 return CheckboxListTile(
                   title: Text(c.name),
                   subtitle: Text(c.description),
                   secondary: CircleAvatar(
-                    backgroundColor: c.color.withValues(alpha: 0.15),
-                    child: Icon(Icons.event, color: c.color, size: 20),
+                    backgroundColor: accent.withValues(alpha: 0.15),
+                    child: Icon(Icons.event, color: accent, size: 20),
                   ),
                   value: selected,
                   onChanged: (v) {

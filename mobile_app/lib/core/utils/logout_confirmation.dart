@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/app_providers.dart';
 
-const Color _forest = Color(0xFF033300);
-
 /// Shows the "are you sure you want to log out?" dialog and signs out when
 /// confirmed.
 ///
@@ -17,11 +15,15 @@ Future<void> confirmAndSignOut(BuildContext context, WidgetRef ref) async {
     barrierDismissible: true,
     builder: (dialogContext) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.logout, color: _forest, size: 20),
-          SizedBox(width: 8),
-          Expanded(
+          Icon(
+            Icons.logout,
+            color: Theme.of(dialogContext).colorScheme.primary,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          const Expanded(
             child: Text(
               'Log out?',
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
@@ -47,8 +49,8 @@ Future<void> confirmAndSignOut(BuildContext context, WidgetRef ref) async {
         ElevatedButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           style: ElevatedButton.styleFrom(
-            backgroundColor: _forest,
-            foregroundColor: Colors.white,
+            backgroundColor: Theme.of(dialogContext).colorScheme.primary,
+            foregroundColor: Theme.of(dialogContext).colorScheme.onPrimary,
             elevation: 0,
             minimumSize: const Size(96, 44),
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),

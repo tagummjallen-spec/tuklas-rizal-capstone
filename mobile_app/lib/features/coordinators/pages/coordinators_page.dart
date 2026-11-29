@@ -26,7 +26,6 @@ class CoordinatorsPage extends ConsumerStatefulWidget {
 
 class _CoordinatorsPageState extends ConsumerState<CoordinatorsPage> {
   static const Color forest = Color(0xFF033300);
-  static const Color cream = Color(0xFFF7F6F2);
 
   static const String _allDistricts = 'All';
   static const String _lakeshore = 'Lakeshore';
@@ -114,7 +113,7 @@ class _CoordinatorsPageState extends ConsumerState<CoordinatorsPage> {
     final user = ref.watch(verifiedAuthUserProvider);
 
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: forest,
         foregroundColor: Colors.white,
@@ -188,20 +187,20 @@ class _CoordinatorsPageState extends ConsumerState<CoordinatorsPage> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Local Tourism Offices',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: forest,
+                          color: context.tuklasForestInk,
                         ),
                       ),
                     ),
                     _MiniBadge(
                       label: '${filtered.length} of ${all.length}',
-                      background: const Color(0xFFE8F0E5),
-                      foreground: forest,
+                      background: context.tuklasSurfaceAlt,
+                      foreground: context.tuklasForestInk,
                     ),
                   ],
                 ),
@@ -402,9 +401,9 @@ class _DirectorySearchBar extends StatelessWidget {
         decoration: InputDecoration(
           hintText: 'Search by town, office, or coordinator email…',
           hintStyle: const TextStyle(fontSize: 12.5),
-          prefixIcon: const Icon(
+          prefixIcon: Icon(
             Icons.search,
-            color: Color(0xFF033300),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             size: 20,
           ),
           suffixIcon: query.isEmpty
@@ -438,21 +437,27 @@ class _DistrictChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = context.tuklasIsDark;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
         label: Text(label),
         selected: selected,
         onSelected: (_) => onTap(),
-        selectedColor: const Color(0xFF033300),
+        selectedColor: isDark ? scheme.primary : const Color(0xFF033300),
         backgroundColor: context.tuklasSurface,
         labelStyle: TextStyle(
           fontSize: 11.5,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? Colors.white : context.tuklasInk,
+          color: selected
+              ? (isDark ? scheme.onPrimary : Colors.white)
+              : context.tuklasInk,
         ),
         side: BorderSide(
-          color: selected ? const Color(0xFF033300) : const Color(0xFFE5E5E5),
+          color: selected
+              ? (isDark ? scheme.primary : const Color(0xFF033300))
+              : context.tuklasHairline,
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -601,10 +606,13 @@ class _InquiryReplyCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             formatter.format(inquiry.createdAt),
-            style: const TextStyle(fontSize: 11, color: Color(0xFF6B6B6B)),
+            style: TextStyle(fontSize: 11, color: context.tuklasMuted),
           ),
           const SizedBox(height: 6),
-          Text(inquiry.message, style: const TextStyle(fontSize: 13)),
+          Text(
+            inquiry.message,
+            style: TextStyle(fontSize: 13, color: context.tuklasInk),
+          ),
           const SizedBox(height: 8),
           if (hasReply)
             Container(
@@ -618,30 +626,32 @@ class _InquiryReplyCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Tourism Coordinator reply',
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.3,
-                      color: Color(0xFF7A5A00),
+                      color: context.tuklasIsDark
+                          ? const Color(0xFFFFD666)
+                          : const Color(0xFF7A5A00),
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     inquiry.coordinatorReply!,
-                    style: const TextStyle(fontSize: 13),
+                    style: TextStyle(fontSize: 13, color: context.tuklasInk),
                   ),
                 ],
               ),
             )
           else
-            const Text(
+            Text(
               'Awaiting a reply from the Tourism Coordinator.',
               style: TextStyle(
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
-                color: Color(0xFF6B6B6B),
+                color: context.tuklasMuted,
               ),
             ),
         ],
@@ -681,41 +691,43 @@ class _SubmitContentCard extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4CC),
+                  color: context.tuklasGoldTint,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.upload_file,
-                  color: Color(0xFF033300),
+                  color: context.tuklasIsDark
+                      ? const Color(0xFFFFC800)
+                      : const Color(0xFF033300),
                   size: 19,
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Submit Content for Review',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF033300),
+                    color: context.tuklasForestInk,
                   ),
                 ),
               ),
-              const _MiniBadge(
+              _MiniBadge(
                 label: 'Open',
-                background: Color(0xFFDCEFD9),
-                foreground: Color(0xFF1B5E20),
+                background: context.tuklasSurfaceAlt,
+                foreground: context.tuklasForestInk,
               ),
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Send a photo and details; the Tourism Coordinator approves them in '
             'the LGU portal before they appear in TuklasRizal.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.4,
-              color: Color(0xFF6B6B6B),
+              color: context.tuklasMuted,
             ),
           ),
           const SizedBox(height: 10),
@@ -748,11 +760,12 @@ class _GuestSignInCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.tuklasIsDark;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF4CC),
+        color: isDark ? const Color(0xFF2A2410) : const Color(0xFFFFF4CC),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: const Color(0xFFFFC800).withValues(alpha: 0.7),
@@ -760,9 +773,13 @@ class _GuestSignInCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, color: Color(0xFF033300), size: 22),
+          Icon(
+            Icons.info_outline,
+            color: isDark ? const Color(0xFFFFC800) : const Color(0xFF033300),
+            size: 22,
+          ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -771,17 +788,21 @@ class _GuestSignInCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF033300),
+                    color: isDark
+                        ? const Color(0xFFFFE9A3)
+                        : const Color(0xFF033300),
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
                   'The directory is public; sending inquiries and reading '
                   'replies needs an account.',
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.35,
-                    color: Color(0xFF4A3B00),
+                    color: isDark
+                        ? const Color(0xFFD9CBA0)
+                        : const Color(0xFF4A3B00),
                   ),
                 ),
               ],
@@ -836,9 +857,7 @@ class _MunicipalityOfficeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.tuklasSurface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFF033300).withValues(alpha: 0.08),
-        ),
+        border: Border.all(color: context.tuklasHairline),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -890,10 +909,10 @@ class _MunicipalityOfficeCard extends StatelessWidget {
                     const SizedBox(height: 3),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.location_on_outlined,
                           size: 13,
-                          color: Color(0xFF6B6B6B),
+                          color: context.tuklasMuted,
                         ),
                         const SizedBox(width: 3),
                         Expanded(
@@ -901,9 +920,9 @@ class _MunicipalityOfficeCard extends StatelessWidget {
                             '${municipality.name}, Rizal · $district',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF6B6B6B),
+                              color: context.tuklasMuted,
                             ),
                           ),
                         ),
@@ -979,14 +998,14 @@ class _ContactLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: const Color(0xFF033300)),
+        Icon(icon, size: 14, color: context.tuklasForestInk),
         const SizedBox(width: 6),
         Expanded(
           child: Text(
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11.5, color: Color(0xFF4A4A4A)),
+            style: TextStyle(fontSize: 11.5, color: context.tuklasMuted),
           ),
         ),
       ],
@@ -1020,7 +1039,7 @@ class _PillAction extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: filled ? const Color(0xFF033300) : const Color(0xFFDDE3D8),
+              color: filled ? const Color(0xFF033300) : context.tuklasHairline,
             ),
           ),
           child: Row(
@@ -1031,7 +1050,7 @@ class _PillAction extends StatelessWidget {
                 size: 14,
                 color: filled
                     ? const Color(0xFFFFC800)
-                    : const Color(0xFF033300),
+                    : context.tuklasForestInk,
               ),
               const SizedBox(width: 5),
               Text(
@@ -1039,11 +1058,7 @@ class _PillAction extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: filled
-                      ? Colors.white
-                      : (context.tuklasIsDark
-                            ? const Color(0xFF8EE6A9)
-                            : const Color(0xFF033300)),
+                  color: filled ? Colors.white : context.tuklasForestInk,
                 ),
               ),
             ],
@@ -1072,6 +1087,7 @@ class _TownProfileSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final email = municipality.coordinatorContactEmail?.trim() ?? '';
     final phone = municipality.coordinatorContactPhone?.trim() ?? '';
     final address = municipality.tourismOfficeAddress?.trim() ?? '';
@@ -1096,7 +1112,7 @@ class _TownProfileSheet extends StatelessWidget {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD9D9D9),
+                    color: context.tuklasHairline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1128,17 +1144,17 @@ class _TownProfileSheet extends StatelessWidget {
                       children: [
                         Text(
                           municipality.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF033300),
+                            color: context.tuklasForestInk,
                           ),
                         ),
                         const SizedBox(height: 4),
                         _MiniBadge(
                           label: '$district · Rizal',
-                          background: const Color(0xFFE8F0E5),
-                          foreground: const Color(0xFF033300),
+                          background: context.tuklasSurfaceAlt,
+                          foreground: context.tuklasForestInk,
                         ),
                       ],
                     ),
@@ -1150,10 +1166,10 @@ class _TownProfileSheet extends StatelessWidget {
                   municipality.description!.trim().isNotEmpty)
                 Text(
                   municipality.description!.trim(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: Color(0xFF3A3A3A),
+                    color: context.tuklasInk,
                   ),
                 ),
               const SizedBox(height: 16),
@@ -1166,13 +1182,13 @@ class _TownProfileSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'MUNICIPAL TOURISM OFFICE',
                       style: TextStyle(
                         fontSize: 10,
                         letterSpacing: 0.7,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF033300),
+                        color: context.tuklasForestInk,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1207,8 +1223,8 @@ class _TownProfileSheet extends StatelessWidget {
                   icon: const Icon(Icons.send, size: 18),
                   label: const Text('Send Inquiry'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF033300),
-                    foregroundColor: Colors.white,
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
                     elevation: 0,
                     minimumSize: const Size.fromHeight(48),
                     shape: const StadiumBorder(),
@@ -1302,31 +1318,31 @@ class _EmptyDirectory extends StatelessWidget {
           Container(
             width: 72,
             height: 72,
-            decoration: const BoxDecoration(
-              color: Color(0xFFE7F0E4),
+            decoration: BoxDecoration(
+              color: context.tuklasSurfaceAlt,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.search_off,
               size: 32,
-              color: Color(0xFF033300),
+              color: context.tuklasForestInk,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'No tourism offices match your search',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF033300),
+              color: context.tuklasForestInk,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Try a different town, office name, or coordinator email.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: Color(0xFF6B6B6B)),
+            style: TextStyle(fontSize: 12, color: context.tuklasMuted),
           ),
           const SizedBox(height: 10),
           TextButton(
@@ -1349,21 +1365,38 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = status.replaceAll('_', ' ');
+    final isDark = context.tuklasIsDark;
     final Color background;
     final Color foreground;
     switch (status) {
       case 'resolved':
-        background = const Color(0xFFDCEFD9);
-        foreground = const Color(0xFF1B5E20);
+        background = isDark
+            ? const Color(0xFF1F3A28)
+            : const Color(0xFFDCEFD9);
+        foreground = isDark
+            ? const Color(0xFF8EE6A9)
+            : const Color(0xFF1B5E20);
       case 'in_progress':
-        background = const Color(0xFFE3F0FA);
-        foreground = const Color(0xFF0D47A1);
+        background = isDark
+            ? const Color(0xFF1D2E3D)
+            : const Color(0xFFE3F0FA);
+        foreground = isDark
+            ? const Color(0xFF9CCBF5)
+            : const Color(0xFF0D47A1);
       case 'closed':
-        background = const Color(0xFFEDEDED);
-        foreground = const Color(0xFF5F5F5F);
+        background = isDark
+            ? const Color(0xFF2A2A2A)
+            : const Color(0xFFEDEDED);
+        foreground = isDark
+            ? const Color(0xFFC7C7C7)
+            : const Color(0xFF5F5F5F);
       default:
-        background = const Color(0xFFFFF4CC);
-        foreground = const Color(0xFF7A5A00);
+        background = isDark
+            ? const Color(0xFF3A3115)
+            : const Color(0xFFFFF4CC);
+        foreground = isDark
+            ? const Color(0xFFFFD666)
+            : const Color(0xFF7A5A00);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1428,7 +1461,7 @@ class _InquiryPageState extends ConsumerState<InquiryPage> {
               'Send a direct inquiry to the $office '
               '${AppConstants.tourismCoordinatorTitle}.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, color: Color(0xFF6B6B6B)),
+              style: TextStyle(fontSize: 15, color: context.tuklasMuted),
             ),
             const SizedBox(height: 20),
             TextField(
@@ -1454,12 +1487,12 @@ class _InquiryPageState extends ConsumerState<InquiryPage> {
               child: ElevatedButton(
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       )
                     : const Text('Send Inquiry'),

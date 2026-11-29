@@ -50,7 +50,6 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
 
   static const Color _darkGreen = Color(0xFF033300);
   static const Color _gold = Color(0xFFF4C430);
-  static const Color _cream = Color(0xFFF7F6F2);
 
   @override
   void initState() {
@@ -522,8 +521,9 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
   // Page 3 — "You're all set up!" + animated checkmark + Explore Events.
   // -----------------------------------------------------------------------
   Widget _buildCompletePage() {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      color: _cream,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -541,7 +541,7 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
                         width: 104,
                         height: 104,
                         decoration: BoxDecoration(
-                          color: _darkGreen,
+                          color: scheme.primary,
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
@@ -551,33 +551,36 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.check_rounded,
-                            color: Colors.white, size: 54),
+                        child: Icon(
+                          Icons.check_rounded,
+                          color: scheme.onPrimary,
+                          size: 54,
+                        ),
                       ),
                     );
                   },
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 "You're all set up!",
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: _darkGreen,
+                  color: scheme.primary,
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
                   height: 1.2,
                 ),
               ),
               const SizedBox(height: 12),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Text(
                   "Your preferences have been saved. You're now ready to "
                   'explore Rizal.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Color(0xFF6B6B6B),
+                    color: scheme.onSurfaceVariant,
                     fontSize: 15,
                     height: 1.5,
                   ),
@@ -586,8 +589,8 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
               const SizedBox(height: 36),
               _PillButton(
                 label: 'Explore Events',
-                background: _darkGreen,
-                foreground: Colors.white,
+                background: scheme.primary,
+                foreground: scheme.onPrimary,
                 enabled: !_busy,
                 loading: _busy,
                 onPressed: _finish,

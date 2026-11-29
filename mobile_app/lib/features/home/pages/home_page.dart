@@ -1026,11 +1026,12 @@ class _CivicBroadcastBanner extends StatelessWidget {
         final headline = broadcast.title
             .replaceFirst('Civic Broadcast:', '')
             .trim();
+        final isDark = Theme.of(context).brightness == Brightness.dark;
 
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF4CC),
+            color: isDark ? const Color(0xFF33280F) : const Color(0xFFFFF4CC),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: const Color(0xFFFFC800)),
           ),
@@ -1039,19 +1040,27 @@ class _CivicBroadcastBanner extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.campaign, color: Color(0xFF033300), size: 22),
+                Icon(
+                  Icons.campaign,
+                  color: isDark
+                      ? const Color(0xFFFFC800)
+                      : const Color(0xFF033300),
+                  size: 22,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Provincial Tourism Advisory',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.4,
-                          color: Color(0xFF7A5A00),
+                          color: isDark
+                              ? const Color(0xFFFFD666)
+                              : const Color(0xFF7A5A00),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1059,10 +1068,12 @@ class _CivicBroadcastBanner extends StatelessWidget {
                         headline.isEmpty ? 'Civic broadcast' : headline,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF033300),
+                          color: isDark
+                              ? const Color(0xFFFFE9A3)
+                              : const Color(0xFF033300),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1070,10 +1081,12 @@ class _CivicBroadcastBanner extends StatelessWidget {
                         broadcast.description ?? '',
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           height: 1.3,
-                          color: Color(0xFF4A3B00),
+                          color: isDark
+                              ? const Color(0xFFE4D6B0)
+                              : const Color(0xFF4A3B00),
                         ),
                       ),
                       if (broadcast.venueName != null &&
@@ -1084,10 +1097,12 @@ class _CivicBroadcastBanner extends StatelessWidget {
                             broadcast.venueName!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontStyle: FontStyle.italic,
-                              color: Color(0xFF7A5A00),
+                              color: isDark
+                                  ? const Color(0xFFD9CBA0)
+                                  : const Color(0xFF7A5A00),
                             ),
                           ),
                         ),

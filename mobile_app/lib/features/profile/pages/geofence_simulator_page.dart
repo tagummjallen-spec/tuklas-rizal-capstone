@@ -35,26 +35,29 @@ class _GeofenceSimulatorPageState extends ConsumerState<GeofenceSimulatorPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
+              Text(
                 'Town Welcome Alert Preview',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF033300),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Preview the cultural welcome banner for any of the 14 Rizal '
                 'municipalities — no physical travel required.',
-                style: TextStyle(fontSize: 14, color: Color(0xFF6B6B6B)),
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 20),
               SwitchListTile(
                 title: const Text(AppConstants.geofenceDebugToggleLabel),
                 subtitle: const Text('Enable preview mode for welcome alerts'),
                 value: _debugEnabled,
-                activeThumbColor: const Color(0xFF033300),
+                activeThumbColor: Theme.of(context).colorScheme.primary,
                 onChanged: (v) {
                   setState(() => _debugEnabled = v);
                   geofence.setDebugMode(v);
@@ -69,8 +72,10 @@ class _GeofenceSimulatorPageState extends ConsumerState<GeofenceSimulatorPage> {
               ...RizalMunicipalities.all.map((m) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      leading: const Icon(Icons.location_city,
-                          color: Color(0xFF033300)),
+                      leading: Icon(
+                        Icons.location_city,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       title: Text(m.name),
                       subtitle: Text(m.tourismOfficeContact),
                       trailing: const Icon(Icons.play_circle,
@@ -136,10 +141,10 @@ class _GeofenceSimulatorPageState extends ConsumerState<GeofenceSimulatorPage> {
                                   '{municipality}',
                                   entry.municipality.name,
                                 ),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF033300),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ),
@@ -150,9 +155,9 @@ class _GeofenceSimulatorPageState extends ConsumerState<GeofenceSimulatorPage> {
                         const SizedBox(height: 8),
                         Text(
                           'Contact: ${entry.municipality.tourismOfficeName ?? 'TBD'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
-                            color: Color(0xFF6B6B6B),
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],

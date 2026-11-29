@@ -340,6 +340,27 @@ class AppTheme {
         foregroundColor: bodyColor,
         elevation: 0,
       ),
+      // Dialogs and bottom sheets must never fall back to a white M3 surface
+      // in Dark Mode.
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          color: bodyColor,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+        contentTextStyle: TextStyle(
+          color: mutedColor,
+          fontSize: 14,
+          height: 1.45,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardColor,
+        modalBackgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+      ),
       snackBarTheme: const SnackBarThemeData(
         backgroundColor: Color(0xFF1F2B25),
         contentTextStyle: TextStyle(color: Colors.white),

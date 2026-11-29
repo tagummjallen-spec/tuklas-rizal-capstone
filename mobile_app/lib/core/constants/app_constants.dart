@@ -13,8 +13,7 @@ class AppConstants {
 
   // Form I: LGU title terminology
   static const String tourismCoordinatorTitle = 'Tourism Coordinator';
-  static const String tourismCoordinatorDirectory =
-      'Municipal Tourism Coordinator Directory';
+  static const String tourismCoordinatorDirectory = 'Local Tourism Offices';
 
   // Form I: Feature naming — never "Recommendations"
   static const String promoteTownsAndEventsTitle = 'Promote Towns and Events';

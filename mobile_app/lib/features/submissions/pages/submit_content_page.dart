@@ -73,21 +73,27 @@ class _SubmitContentPageState extends ConsumerState<SubmitContentPage> {
                     'Tourism Coordinator before they appear publicly.'
                 : 'Places and local foods are reviewed by the Municipal Tourism '
                     'Coordinator before publication.',
-            style: const TextStyle(fontSize: 13, color: Color(0xFF6B6B6B)),
+            style: TextStyle(
+              fontSize: 13,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
             const SizedBox(height: 12),
           ],
 
           // Gallery photo ----------------------------------------------------
           Text(
             _isEvent ? 'Event photo' : 'Place photo',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF6B6B6B),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 8),
@@ -97,27 +103,41 @@ class _SubmitContentPageState extends ConsumerState<SubmitContentPage> {
               height: 170,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF0E8),
+                color: Theme.of(context).colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFD5E2D2)),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline.withValues(
+                    alpha: 0.5,
+                  ),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: _photoBytes == null
-                  ? const Column(
+                  ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.add_photo_alternate,
-                            size: 40, color: Color(0xFF033300)),
-                        SizedBox(height: 8),
+                        Icon(
+                          Icons.add_photo_alternate,
+                          size: 40,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(height: 8),
                         Text(
                           'Choose a photo from your gallery',
-                          style: TextStyle(color: Color(0xFF033300)),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
                           'JPEG, PNG or WebP up to 5 MB',
-                          style:
-                              TextStyle(fontSize: 11, color: Color(0xFF6B6B6B)),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     )

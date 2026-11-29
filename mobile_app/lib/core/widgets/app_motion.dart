@@ -119,11 +119,17 @@ class _ShimmerBoxState extends State<ShimmerBox>
             gradient: LinearGradient(
               begin: Alignment(-1 + t * 0.6, -1),
               end: Alignment(1 + t * 0.6, 1),
-              colors: const [
-                Color(0xFFE8EDE6),
-                Color(0xFFF4F7F1),
-                Color(0xFFE8EDE6),
-              ],
+              colors: Theme.of(context).brightness == Brightness.dark
+                  ? const [
+                      Color(0xFF1E2A24),
+                      Color(0xFF27352E),
+                      Color(0xFF1E2A24),
+                    ]
+                  : const [
+                      Color(0xFFE8EDE6),
+                      Color(0xFFF4F7F1),
+                      Color(0xFFE8EDE6),
+                    ],
             ),
           ),
         );
@@ -143,7 +149,7 @@ class EventCardSkeleton extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(

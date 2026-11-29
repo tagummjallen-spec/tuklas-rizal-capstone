@@ -31,7 +31,6 @@ class LguAccessRequestPage extends ConsumerStatefulWidget {
 
 class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
   static const Color forest = Color(0xFF033300);
-  static const Color cream = Color(0xFFF7F6F2);
   static const int maxDocs = 3;
   static const int maxDocBytes = 10 * 1024 * 1024;
   static const Set<String> allowedDocExtensions = {
@@ -87,7 +86,7 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
     }
 
     return Scaffold(
-      backgroundColor: cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: forest,
         foregroundColor: Colors.white,
@@ -117,7 +116,7 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
                   const SizedBox(height: 20),
                   _buildSubmit(user.id),
                   const SizedBox(height: 18),
-                  const Center(
+                  Center(
                     child: Text(
                       'Reviewed by the Governor / Provincial IT Admin (Level 4).\n'
                       'You will be notified once a decision is recorded.',
@@ -125,7 +124,7 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
                       style: TextStyle(
                         fontSize: 11,
                         height: 1.5,
-                        color: Color(0xFF8A8A8A),
+                        color: context.tuklasMuted,
                       ),
                     ),
                   ),
@@ -136,6 +135,7 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
   }
 
   Widget _buildSignedOut() {
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -144,11 +144,11 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE8F0E5),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.lock_outline, color: forest, size: 30),
+              child: Icon(Icons.lock_outline, color: scheme.primary, size: 30),
             ),
             const SizedBox(height: 14),
             const Text(
@@ -167,8 +167,8 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
             ElevatedButton(
               onPressed: () => context.push('/login'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: forest,
-                foregroundColor: Colors.white,
+                backgroundColor: scheme.primary,
+                foregroundColor: scheme.onPrimary,
                 elevation: 0,
                 minimumSize: const Size(200, 46),
                 shape: const StadiumBorder(),
@@ -332,14 +332,14 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
     return _RequestCard(
       title: 'VERIFICATION DOCUMENTS',
       children: [
-        const Text(
+        Text(
           'Attach your Official LGU ID, endorsement letter or authorization '
           'memo. JPG, PNG or WebP, up to 10 MB each, maximum $maxDocs files. '
           'PDF endorsements may be emailed to the Provincial Tourism Office.',
           style: TextStyle(
             fontSize: 12.5,
             height: 1.45,
-            color: Color(0xFF5F5F5F),
+            color: context.tuklasMuted,
           ),
         ),
         const SizedBox(height: 12),
@@ -349,16 +349,16 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F6F0),
+                color: context.tuklasSurfaceAlt,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFCFE0CB)),
+                border: Border.all(color: context.tuklasHairline),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.description_outlined,
                     size: 18,
-                    color: forest,
+                    color: context.tuklasForestInk,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -400,11 +400,14 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
             ),
           ),
         if (_docs.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
             child: Text(
               'At least one document is required before submitting.',
-              style: TextStyle(fontSize: 11.5, color: Color(0xFFB3261E)),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Theme.of(context).colorScheme.error,
+              ),
             ),
           ),
         const SizedBox(height: 10),
@@ -459,6 +462,7 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
   }
 
   Widget _buildSubmit(String userId) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         SizedBox(
@@ -467,19 +471,19 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
           child: ElevatedButton.icon(
             onPressed: _submitting ? null : () => _submit(userId),
             icon: _submitting
-                ? const SizedBox(
+                ? SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: scheme.onPrimary,
                     ),
                   )
                 : const Icon(Icons.send, size: 18),
             label: Text(_submitting ? 'Submitting…' : 'Submit access request'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: forest,
-              foregroundColor: Colors.white,
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
               elevation: 0,
               shape: const StadiumBorder(),
             ),
@@ -500,11 +504,11 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 10.5,
           letterSpacing: 0.7,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF6B6B6B),
+          color: context.tuklasMuted,
         ),
       ),
     );
@@ -648,8 +652,8 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
           ElevatedButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: forest,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.primary,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onPrimary,
               elevation: 0,
               shape: const StadiumBorder(),
             ),
@@ -736,11 +740,11 @@ class _RequestCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.8,
-              color: Color(0xFF033300),
+              color: context.tuklasForestInk,
             ),
           ),
           const SizedBox(height: 12),

@@ -20,14 +20,13 @@ class ContactUsPage extends ConsumerWidget {
 
   static const Color _forest = Color(0xFF033300);
   static const Color _forestDeep = Color(0xFF022400);
-  static const Color _cream = Color(0xFFF7F6F2);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final signedIn = ref.watch(authStateProvider).valueOrNull != null;
 
     return Scaffold(
-      backgroundColor: _cream,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: _forest,
         foregroundColor: Colors.white,
@@ -118,14 +117,14 @@ class ContactUsPage extends ConsumerWidget {
                 'Ask a town office about schedules, directions or local '
                 'delicacies.',
             children: [
-              const Text(
+              Text(
                 'Every municipality in Rizal has its own Tourism Coordinator. '
                 'Browse the directory to see each office and send a direct '
                 'inquiry — replies appear in the app.',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
-                  color: Color(0xFF6B6B6B),
+                  color: context.tuklasMuted,
                 ),
               ),
               const SizedBox(height: 12),
@@ -154,14 +153,14 @@ class ContactUsPage extends ConsumerWidget {
             title: 'Apply as an LGU Coordinator',
             subtitle: 'Level 2–4 municipal and provincial access',
             children: [
-              const Text(
+              Text(
                 'Tourism Coordinators, municipal IT admins and provincial '
                 'super admins manage events and place listings in the TuklasRizal '
                 'web admin portal.',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
-                  color: Color(0xFF6B6B6B),
+                  color: context.tuklasMuted,
                 ),
               ),
               const SizedBox(height: 10),
@@ -175,13 +174,13 @@ class ContactUsPage extends ConsumerWidget {
                 text: 'Level 4 — Provincial Super Admin (province-wide)',
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'LGU accounts start pending and are approved by the Provincial '
                 'Super Admin in the admin portal.',
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,
-                  color: Color(0xFF6B6B6B),
+                  color: context.tuklasMuted,
                 ),
               ),
               const SizedBox(height: 12),
@@ -221,11 +220,11 @@ class ContactUsPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          const Center(
+          Center(
             child: Text(
               'TuklasRizal · Rizal Provincial Tourism Office',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: Color(0xFF8A8A8A)),
+              style: TextStyle(fontSize: 11, color: context.tuklasMuted),
             ),
           ),
         ],
@@ -351,15 +350,15 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: const Color(0xFF033300)),
+              Icon(icon, size: 20, color: context.tuklasForestInk),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF033300),
+                    color: context.tuklasForestInk,
                   ),
                 ),
               ),
@@ -368,7 +367,7 @@ class _SectionCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B6B6B)),
+            style: TextStyle(fontSize: 12.5, color: context.tuklasMuted),
           ),
           const SizedBox(height: 12),
           ...children,
@@ -396,7 +395,7 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 17, color: const Color(0xFF6B6B6B)),
+          Icon(icon, size: 17, color: context.tuklasMuted),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -404,11 +403,11 @@ class _InfoRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
-                    color: Color(0xFF8A8A8A),
+                    color: context.tuklasMuted,
                   ),
                 ),
                 const SizedBox(height: 2),

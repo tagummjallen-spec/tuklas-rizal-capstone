@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/theme/tuklas_colors.dart';
 import '../../../core/utils/input_validation.dart';
 import '../../../models/user_profile.dart';
 import '../../../services/auth_service.dart';
@@ -101,8 +102,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.tuklasSurface,
                   borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: context.tuklasHairline),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.15),
@@ -143,36 +145,42 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           child: Container(
             width: 56,
             height: 56,
-            decoration: const BoxDecoration(
-              color: _softGreen,
+            decoration: BoxDecoration(
+              color: context.tuklasIsDark
+                  ? context.tuklasScheme.primary.withValues(alpha: 0.16)
+                  : _softGreen,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.mail_outline, color: _forest, size: 26),
+            child: Icon(
+              Icons.mail_outline,
+              color: context.tuklasScheme.primary,
+              size: 26,
+            ),
           ),
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'Sign in to TuklasRizal',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: _forest,
+            color: context.tuklasForestInk,
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Save events, follow your towns and message the Tourism Coordinator.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: Color(0xFF6B6B6B)),
+          style: TextStyle(fontSize: 12.5, color: context.tuklasMuted),
         ),
         const SizedBox(height: 18),
         OutlinedButton(
           onPressed: _googleBusy ? null : _googleSignIn,
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF1B1B1B),
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFFDADCE0)),
+            foregroundColor: context.tuklasInk,
+            backgroundColor: context.tuklasSurface,
+            side: BorderSide(color: context.tuklasHairline),
             minimumSize: const Size.fromHeight(50),
             shape: const StadiumBorder(),
           ),
@@ -203,20 +211,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
                 'Or',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                style: TextStyle(fontSize: 12, color: context.tuklasMuted),
               ),
             ),
             const Expanded(child: Divider()),
           ],
         ),
         const SizedBox(height: 16),
-        const Text(
+        Text(
           'EMAIL ADDRESS',
           style: TextStyle(
             fontSize: 10.5,
             letterSpacing: 0.8,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF6B6B6B),
+            color: context.tuklasMuted,
           ),
         ),
         const SizedBox(height: 6),
@@ -238,13 +246,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
         if (_passwordMode) ...[
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'PASSWORD',
             style: TextStyle(
               fontSize: 10.5,
               letterSpacing: 0.8,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF6B6B6B),
+              color: context.tuklasMuted,
             ),
           ),
           const SizedBox(height: 6),
@@ -268,7 +276,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           const SizedBox(height: 10),
           Text(
             _error!,
-            style: const TextStyle(color: Colors.red, fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.error,
+              fontSize: 12.5,
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -277,19 +288,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           child: ElevatedButton(
             onPressed: _busy ? null : (_passwordMode ? _signIn : _sendOtp),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _forest,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               elevation: 0,
               shape: const StadiumBorder(),
             ),
             child: _busy
-                ? const SizedBox(
+                ? SizedBox(
                     height: 20,
                     width: 20,
-                    // Forest green reads clearly on the disabled button surface.
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: _forest,
+                      color: Theme.of(context).colorScheme.onPrimary,
                     ),
                   )
                 : Text(
@@ -312,14 +322,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             _passwordMode
                 ? 'Use Sign-In Link / OTP instead'
                 : 'Use Email & Password instead',
-            style: const TextStyle(fontSize: 12.5, color: _forest),
+            style: TextStyle(fontSize: 12.5, color: context.tuklasForestInk),
           ),
         ),
         TextButton(
           onPressed: () => context.push('/signup'),
-          child: const Text(
+          child: Text(
             'New here? Create an account',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF6B6B6B)),
+            style: TextStyle(fontSize: 12.5, color: context.tuklasMuted),
           ),
         ),
       ],
@@ -337,29 +347,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           child: Container(
             width: 56,
             height: 56,
-            decoration: const BoxDecoration(
-              color: _softGreen,
+            decoration: BoxDecoration(
+              color: context.tuklasIsDark
+                  ? context.tuklasScheme.primary.withValues(alpha: 0.16)
+                  : _softGreen,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.mark_email_read_outlined,
-                color: _forest, size: 26),
+            child: Icon(
+              Icons.mark_email_read_outlined,
+              color: context.tuklasScheme.primary,
+              size: 26,
+            ),
           ),
         ),
         const SizedBox(height: 14),
-        const Text(
+        Text(
           'Check your email',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: _forest,
+            color: context.tuklasForestInk,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           'Enter the 6-digit code we sent to ${_emailCtrl.text.trim()}.',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12.5, color: Color(0xFF6B6B6B)),
+          style: TextStyle(fontSize: 12.5, color: context.tuklasMuted),
         ),
         const SizedBox(height: 18),
         TextField(
@@ -367,11 +382,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           keyboardType: TextInputType.number,
           maxLength: 6,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w800,
             letterSpacing: 10,
-            color: _forest,
+            color: context.tuklasForestInk,
           ),
           decoration: const InputDecoration(
             counterText: '',
@@ -385,7 +400,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           const SizedBox(height: 6),
           Text(
             _error!,
-            style: const TextStyle(color: Colors.red, fontSize: 12.5),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.error,
+              fontSize: 12.5,
+            ),
           ),
         ],
         const SizedBox(height: 16),
@@ -394,8 +412,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           child: ElevatedButton(
             onPressed: _busy ? null : _verifyOtp,
             style: ElevatedButton.styleFrom(
-              backgroundColor: _forest,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               elevation: 0,
               shape: const StadiumBorder(),
             ),
@@ -418,7 +436,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           onPressed: _resendIn > 0 || _busy ? null : _resendOtp,
           child: Text(
             _resendIn > 0 ? 'Resend code in ${_resendIn}s' : 'Resend Code',
-            style: const TextStyle(fontSize: 12.5, color: _forest),
+            style: TextStyle(fontSize: 12.5, color: context.tuklasForestInk),
           ),
         ),
         TextButton(
@@ -427,9 +445,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             _otpCtrl.clear();
             _error = null;
           }),
-          child: const Text(
+          child: Text(
             'Use a different email',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF6B6B6B)),
+            style: TextStyle(fontSize: 12.5, color: context.tuklasMuted),
           ),
         ),
       ],

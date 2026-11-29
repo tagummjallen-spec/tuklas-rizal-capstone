@@ -182,24 +182,32 @@ class TourismImages {
 
   /// Calm loading placeholder that mirrors the final photo dimensions so cards
   /// never jump when the image arrives.
-  static Widget loading({double? height, double? width}) {
+  static Widget loading({
+    double? height,
+    double? width,
+    bool isDark = false,
+  }) {
     return Container(
       height: height,
       width: width,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE7EFE4), Color(0xFFF3F6F0)],
+          colors: isDark
+              ? const [Color(0xFF1A2420), Color(0xFF232F29)]
+              : const [Color(0xFFE7EFE4), Color(0xFFF3F6F0)],
         ),
       ),
-      child: const Center(
+      child: Center(
         child: SizedBox(
           width: 22,
           height: 22,
           child: CircularProgressIndicator(
             strokeWidth: 2.2,
-            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2F6B2A)),
+            valueColor: AlwaysStoppedAnimation<Color>(
+              isDark ? const Color(0xFF8EE6A9) : const Color(0xFF2F6B2A),
+            ),
           ),
         ),
       ),
@@ -247,13 +255,21 @@ class TourismImage extends StatelessWidget {
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 280),
           child: frame == null
-              ? TourismImages.loading(height: height, width: width)
+              ? TourismImages.loading(
+                height: height,
+                width: width,
+                isDark: Theme.of(context).brightness == Brightness.dark,
+              )
               : child,
         );
       },
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return TourismImages.loading(height: height, width: width);
+        return TourismImages.loading(
+                height: height,
+                width: width,
+                isDark: Theme.of(context).brightness == Brightness.dark,
+              );
       },
       errorBuilder: (context, error, stackTrace) => TourismImages.fallback(
         height: height,

@@ -13,8 +13,13 @@ class ReviewStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = positive ? const Color(0xFFE8F0E5) : const Color(0xFFFFF4E0);
-    final fg = positive ? const Color(0xFF1B4D1B) : const Color(0xFF7A5300);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = positive
+        ? (isDark ? const Color(0xFF1F3A28) : const Color(0xFFE8F0E5))
+        : (isDark ? const Color(0xFF33280F) : const Color(0xFFFFF4E0));
+    final fg = positive
+        ? (isDark ? const Color(0xFF8EE6A9) : const Color(0xFF1B4D1B))
+        : (isDark ? const Color(0xFFFFD666) : const Color(0xFF7A5300));
     final icon = positive ? Icons.verified_user : Icons.lock_clock;
 
     return Container(

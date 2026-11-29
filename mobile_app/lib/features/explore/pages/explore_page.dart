@@ -873,10 +873,10 @@ class PoiDetailPage extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const Icon(
+                    Icon(
                       Icons.open_in_new,
                       size: 15,
-                      color: Color(0xFF9A9A9A),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ],
                 ),
