@@ -154,9 +154,9 @@ class ContactUsPage extends ConsumerWidget {
             subtitle: 'Level 2–4 municipal and provincial access',
             children: [
               Text(
-                'Tourism Coordinators, municipal IT admins and provincial '
-                'super admins manage events and place listings in the TuklasRizal '
-                'web admin portal.',
+                'Tourism Coordinators, municipal tourism officers and the '
+                'Provincial Tourism Office manage events and place listings in '
+                'the TuklasRizal LGU Tourism Portal.',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
@@ -168,15 +168,16 @@ class ContactUsPage extends ConsumerWidget {
                 text: 'Level 2 — Tourism Coordinator (municipal review)',
               ),
               const _Bullet(
-                text: 'Level 3 — Mayor / Municipal IT Admin (full municipal)',
+                text: 'Level 3 — Mayor / Municipal Tourism Officer (municipal)',
               ),
               const _Bullet(
-                text: 'Level 4 — Provincial Super Admin (province-wide)',
+                text:
+                    'Level 4 — Governor / Provincial Tourism Office (province-wide)',
               ),
               const SizedBox(height: 10),
               Text(
                 'LGU accounts start pending and are approved by the Provincial '
-                'Super Admin in the admin portal.',
+                'Tourism Office in the LGU Tourism Portal.',
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,

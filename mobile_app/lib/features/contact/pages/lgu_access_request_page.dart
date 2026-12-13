@@ -11,14 +11,16 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/municipalities.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../models/user_profile.dart';
 
-/// LGU / Admin access request with document upload.
+/// LGU access request with document upload.
 ///
 /// Writes the applicant's details and verification document paths to
 /// `public.users` (`requested_role_tier`, `requested_municipality`,
 /// `department_office`, `official_position`, `contact_number`,
 /// `request_reason`, `verification_doc_urls`) and sets the request back to
-/// `pending`, where the Level 4 reviewer inspects it in the web admin portal.
+/// `pending`, where the Level 4 reviewer inspects it in the Account Approvals
+/// page of the LGU Tourism Portal.
 ///
 /// Bucket + policies: `supabase/admin_user_approvals.sql`.
 class LguAccessRequestPage extends ConsumerStatefulWidget {
@@ -104,6 +106,8 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
+                  _buildStatusBanner(user),
+                  const SizedBox(height: 14),
                   _buildIntro(),
                   const SizedBox(height: 16),
                   _buildApplicantCard(),
@@ -118,7 +122,8 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
                   const SizedBox(height: 18),
                   Center(
                     child: Text(
-                      'Reviewed by the Governor / Provincial IT Admin (Level 4).\n'
+                      'Reviewed by the Governor / Provincial Tourism Office '
+                      '(Level 4).\n'
                       'You will be notified once a decision is recorded.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -181,6 +186,85 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
     );
   }
 
+  /// Current review state plus the reviewer note, so the applicant sees the
+  /// same pending / approved / rejected decision as the web portal.
+  Widget _buildStatusBanner(UserProfile user) {
+    final scheme = Theme.of(context).colorScheme;
+    final approved = user.roleTier >= 1;
+    final rejected = user.requestRejected;
+    final pending = user.hasPendingRequest;
+    final accent = approved
+        ? scheme.primary
+        : rejected
+        ? scheme.error
+        : const Color(0xFFFFC800);
+    final icon = approved
+        ? Icons.verified_outlined
+        : rejected
+        ? Icons.error_outline
+        : Icons.hourglass_top;
+    final title = approved
+        ? 'Approved — ${user.roleTitle}'
+        : rejected
+        ? 'Application not approved'
+        : pending
+        ? 'Request under review'
+        : 'No LGU request on file';
+    final detail = approved
+        ? 'Your LGU access is active. Send a new request only if your role '
+              'or municipality changes.'
+        : rejected
+        ? ((user.reviewNotes ?? '').trim().isNotEmpty
+              ? 'Reviewer note: ${user.reviewNotes!.trim()}'
+              : 'Your last request was not approved. Correct the details below '
+                    'and send it again.')
+        : pending
+        ? 'The Provincial Tourism Office will inspect your documents and '
+              'record a decision. Your current access stays unchanged.'
+        : 'Fill in the form below to request LGU access.';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildIntro() {
     return Container(
       padding: const EdgeInsets.all(18),
@@ -198,7 +282,7 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Apply for LGU / Admin access',
+                  'Apply for LGU access',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -208,8 +292,8 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
                 SizedBox(height: 4),
                 Text(
                   'Upload your Official LGU ID, endorsement letter or '
-                  'authorization memo so the Provincial IT Admin can verify '
-                  'you before granting portal access.',
+                  'authorization memo so the Provincial Tourism Office can '
+                  'verify you before granting portal access.',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 12.5,
@@ -276,11 +360,11 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
             ),
             DropdownMenuItem(
               value: 3,
-              child: Text('Tier 3 — Municipal LGU / IT Admin'),
+              child: Text('Tier 3 — Mayor / Municipal Tourism Officer'),
             ),
             DropdownMenuItem(
               value: 4,
-              child: Text('Tier 4 — Provincial Admin'),
+              child: Text('Tier 4 — Governor / Provincial Tourism Office'),
             ),
           ],
           onChanged: (value) => setState(() => _tier = value ?? 2),
@@ -643,7 +727,8 @@ class _LguAccessRequestPageState extends ConsumerState<LguAccessRequestPage> {
           ],
         ),
         content: const Text(
-          'The Governor / Provincial IT Admin will inspect your documents and '
+          'The Governor / Provincial Tourism Office will inspect your documents '
+          'and '
           'verify your endorsement. You can keep using TuklasRizal as a guest '
           'while your request is pending.',
           style: TextStyle(fontSize: 13.5, height: 1.45),

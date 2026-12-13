@@ -19,7 +19,7 @@ abstract class AuthService {
   ///
   /// Regular residents/tourists are auto-approved (`is_approved = true`).
   /// LGU staff accounts ([isLguStaff] = true) start unapproved
-  /// (`is_approved = false`) until their Tourism Coordinator/IT Admin approves.
+  /// (`is_approved = false`) until the Provincial Tourism Office approves.
   Future<UserProfile> signUp(
     String email,
     String password,
@@ -163,9 +163,9 @@ class SupabaseAuthService implements AuthService {
 
   /// Creates `public.users` for a first-time OAuth user.
   ///
-  /// Google sign-ins are auto-approved. The capstone spec pins
-  /// `role_tier = 1`; the title stays "Resident & Tourist" so a tourist is not
-  /// presented as barangay staff in the app.
+  /// A new account is a general user: `role_tier = 0` and
+  /// `is_approved = false`. Only an approved LGU applicant ever holds a staff
+  /// tier, so a tourist is never presented as barangay staff in the app.
   Future<UserProfile> _createProfileFromAuthUser(User user) async {
     final meta = user.userMetadata ?? const <String, dynamic>{};
     final rawName = meta['full_name'] ?? meta['name'];
@@ -176,8 +176,8 @@ class SupabaseAuthService implements AuthService {
     final avatarUrl = rawAvatar is String && rawAvatar.isNotEmpty
         ? rawAvatar
         : null;
-    const roleTier = 1;
-    const roleTitle = 'Resident & Tourist';
+    const roleTier = 0;
+    final roleTitle = UserProfile.roleTitleFor(roleTier);
     final email = user.email ?? '';
 
     await _upsertProfileRow(
@@ -187,7 +187,7 @@ class SupabaseAuthService implements AuthService {
       avatarUrl: avatarUrl,
       roleTier: roleTier,
       roleTitle: roleTitle,
-      isApproved: true,
+      isApproved: false,
     );
 
     return await _fetchProfile(user.id) ??
@@ -198,7 +198,7 @@ class SupabaseAuthService implements AuthService {
           avatarUrl: avatarUrl,
           roleTier: roleTier,
           roleTitle: roleTitle,
-          isApproved: true,
+          isApproved: false,
         );
   }
 
@@ -274,7 +274,9 @@ class SupabaseAuthService implements AuthService {
     // (Tourism Coordinator / Department Head). role_tier is an integer column.
     final roleTier = isLguStaff ? 2 : 0;
     final roleTitle = UserProfile.roleTitleFor(roleTier);
-    final isApproved = !isLguStaff;
+    // Every new account starts unapproved. A general user keeps browsing
+    // access; LGU staff wait for the Provincial Tourism Office decision.
+    const isApproved = false;
 
     final response = await _client.auth.signUp(
       email: email,
@@ -351,7 +353,7 @@ class SupabaseAuthService implements AuthService {
       avatarUrl: rawAvatar is String && rawAvatar.isNotEmpty ? rawAvatar : null,
       roleTier: roleTier,
       roleTitle: meta['role_title'] as String?,
-      isApproved: roleTier < 1,
+      isApproved: false,
     );
   }
 
@@ -424,7 +426,7 @@ class SupabaseAuthService implements AuthService {
       email: user.email ?? email,
       fullName: fullName,
       roleTier: roleTier,
-      isApproved: roleTier < 1,
+      isApproved: false,
     );
 
     return await _fetchProfile(user.id) ??
@@ -570,7 +572,7 @@ class SupabaseAuthService implements AuthService {
     }
 
     final roleTier = UserProfile.parseRoleTier(meta['role_tier']);
-    final isApproved = roleTier < 1;
+    const isApproved = false;
     await _upsertProfileRow(
       userId: user.id,
       email: user.email ?? '',

@@ -46,9 +46,9 @@ class AboutPage extends StatelessWidget {
       icon: Icons.verified_user,
       title: 'Verified LGU advisories',
       body:
-          'Tourism Coordinators and municipal admins publish and update '
-          'official schedules, advisories and community notices through the '
-          'secure LGU Web Admin portal.',
+          'Tourism Coordinators and municipal tourism officers publish and '
+          'update official schedules, advisories and community notices through '
+          'the secure LGU Tourism Portal.',
     ),
   ];
 
@@ -212,7 +212,8 @@ class AboutPage extends StatelessWidget {
                 'Built in collaboration with the Rizal Provincial Tourism '
                 'Office and the municipal tourism offices of the 14 '
                 'municipalities. Event and place data is reviewed by the '
-                'assigned Tourism Coordinator or Municipal IT Admin before it '
+                'assigned Tourism Coordinator or Municipal Tourism Officer '
+                'before it '
                 'is published.',
           ),
           const SizedBox(height: 14),

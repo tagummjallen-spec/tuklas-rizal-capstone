@@ -245,6 +245,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   ),
                 ),
                 _ProfileSectionCard(
+                  title: 'LGU ACCESS STATUS',
+                  child: _LguAccessStatus(user: user),
+                ),
+                _ProfileSectionCard(
                   title: 'INTERESTS & PREFERENCES',
                   action: _SectionAction(
                     label: '+ Edit Interests',
@@ -1023,6 +1027,149 @@ class _QuickLinkTile extends StatelessWidget {
     );
   }
 
+}
+
+/// Pending / approved / rejected state of an LGU access request, so the
+/// decision and the reviewer note are visible in the app as well.
+class _LguAccessStatus extends StatelessWidget {
+  final UserProfile? user;
+  const _LguAccessStatus({required this.user});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final u = user;
+    if (u == null) {
+      return Text(
+        'Sign in to check your LGU access status.',
+        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+      );
+    }
+    if (u.isLguStaff) {
+      return _statusBox(
+        context,
+        icon: Icons.verified_outlined,
+        accent: scheme.primary,
+        title: 'Approved — ${u.roleTitle}',
+        detail: 'You can publish and manage official TuklasRizal content.',
+      );
+    }
+    if (u.requestRejected) {
+      return _statusBox(
+        context,
+        icon: Icons.error_outline,
+        accent: scheme.error,
+        title: 'Application not approved',
+        detail: (u.reviewNotes ?? '').trim().isNotEmpty
+            ? 'Reviewer note: ${u.reviewNotes!.trim()}'
+            : 'Your last request was not approved. You can correct the details and send it again.',
+        action: _statusAction(
+          context,
+          label: 'Edit and resubmit',
+          onTap: () => context.push('/lgu-access-request'),
+        ),
+      );
+    }
+    if (u.hasPendingRequest) {
+      return _statusBox(
+        context,
+        icon: Icons.hourglass_top,
+        accent: const Color(0xFFFFC800),
+        title: 'Under review',
+        detail:
+            'Requested ${UserProfile.roleTitleFor(u.requestedRoleTier ?? 0)}. '
+            'The Provincial Tourism Office will record a decision.',
+      );
+    }
+    return _statusBox(
+      context,
+      icon: Icons.badge_outlined,
+      accent: scheme.primary,
+      title: 'General user account',
+      detail: 'No LGU access request on file.',
+      action: _statusAction(
+        context,
+        label: 'Apply for LGU access',
+        onTap: () => context.push('/lgu-access-request'),
+      ),
+    );
+  }
+
+  Widget _statusAction(
+    BuildContext context, {
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(0, 34),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        foregroundColor: Theme.of(context).colorScheme.primary,
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
+  Widget _statusBox(
+    BuildContext context, {
+    required IconData icon,
+    required Color accent,
+    required String title,
+    String? detail,
+    Widget? action,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (detail != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              detail,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (action != null) ...[
+            const SizedBox(height: 4),
+            action,
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _FieldLabel extends StatelessWidget {

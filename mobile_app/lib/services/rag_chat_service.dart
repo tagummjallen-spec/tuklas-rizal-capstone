@@ -362,7 +362,7 @@ class SupabaseRagChatService implements RagChatService {
     }
     if (value.contains('not found') || value.contains('404')) {
       return 'The AI Tour Guide service is not deployed yet. Ask your '
-          'TuklasRizal administrator to deploy the rizal-ai-chat Edge Function.';
+          'TuklasRizal team to deploy the rizal-ai-chat Edge Function.';
     }
     return 'I could not reach the TuklasRizal guide just now. Your question '
         'was not lost — please tap retry or send it again in a moment.';

@@ -8,9 +8,9 @@
 /// unknown columns with PGRST204.
 ///
 /// `role_tier` is an INTEGER column:
-///   0 Resident & Tourist, 1 Barangay Official, 2 Tourism Coordinator
-///   (Department Head), 3 Mayor / Municipal IT Admin,
-///   4 Governor / Provincial IT Admin.
+///   0 General User (unassigned), 1 Barangay Official, 2 Tourism Coordinator
+///   (Department Head), 3 Mayor / Municipal Tourism Officer,
+///   4 Governor / Provincial Tourism Office.
 class UserProfile {
   final String id;
   final String email;
@@ -23,6 +23,16 @@ class UserProfile {
   final bool isApproved;
   final DateTime? createdAt;
 
+  /// LGU access-request review state: `pending`, `approved` or `rejected`.
+  /// Null when the account never filed a request.
+  final String? approvalStatus;
+
+  /// Reviewer note written by the Provincial Tourism Office on rejection.
+  final String? reviewNotes;
+
+  /// Tier the account asked for, or null when no request was filed.
+  final int? requestedRoleTier;
+
   UserProfile({
     required this.id,
     required this.email,
@@ -34,6 +44,9 @@ class UserProfile {
     this.barangayId,
     this.isApproved = true,
     this.createdAt,
+    this.approvalStatus,
+    this.reviewNotes,
+    this.requestedRoleTier,
   })  : roleTier = roleTier,
         roleTitle = roleTitle ?? roleTitleFor(roleTier);
 
@@ -45,13 +58,20 @@ class UserProfile {
       case 2:
         return 'Tourism Coordinator';
       case 3:
-        return 'Mayor / Municipal IT Admin';
+        return 'Mayor / Municipal Tourism Officer';
       case 4:
-        return 'Governor / Provincial IT Admin';
+        return 'Governor / Provincial Tourism Office';
       default:
-        return 'Resident & Tourist';
+        return 'General User';
     }
   }
+
+  /// A request is waiting for a Provincial Tourism Office decision.
+  bool get hasPendingRequest =>
+      approvalStatus == 'pending' && requestedRoleTier != null;
+
+  /// The last request was denied and may be corrected and sent again.
+  bool get requestRejected => approvalStatus == 'rejected';
 
   /// Whether this user can publish events (tiers 2, 3, 4).
   bool get canPublishEvents => roleTier >= 2;
@@ -76,6 +96,9 @@ class UserProfile {
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String)
           : null,
+      approvalStatus: json['approval_status'] as String?,
+      reviewNotes: json['review_notes'] as String?,
+      requestedRoleTier: parseOptionalRoleTier(json['requested_role_tier']),
     );
   }
 
@@ -100,6 +123,14 @@ class UserProfile {
     if (value is int) return value;
     if (value is num) return value.toInt();
     return int.tryParse('${value ?? ''}') ?? 0;
+  }
+
+  /// Like [parseRoleTier], but keeps `null` when no request was filed.
+  static int? parseOptionalRoleTier(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse('$value');
   }
 }
 
