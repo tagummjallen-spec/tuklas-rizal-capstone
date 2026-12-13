@@ -198,7 +198,11 @@ export default function DashboardPage({
 
     try {
       if (!profile.municipality_id) {
-        setBroadcastError('Your account has no municipality assigned.');
+        setBroadcastError(
+          profile.role_tier < 1
+            ? 'This account is unassigned. Wait for the Provincial Admin to give it an LGU role and a municipality.'
+            : 'Your account is approved but has no municipality yet. Ask the Provincial Admin to assign one in Admin & User Approvals.',
+        );
         return;
       }
       const title = broadcastTitle.trim();
@@ -281,6 +285,16 @@ export default function DashboardPage({
           </>
         }
       />
+
+      {!provincial && profile.role_tier >= 1 && !profile.municipality_id ? (
+        <div className="mb-4">
+          <Alert tone="info" title="Municipality not assigned">
+            Your account is approved but has no municipality yet. Ask the Governor /
+            Provincial Admin to assign one in Admin &amp; User Approvals. Until then
+            your municipal events, POIs and inquiries stay hidden.
+          </Alert>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="mb-4">

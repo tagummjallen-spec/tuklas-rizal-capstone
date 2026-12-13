@@ -6,7 +6,7 @@ import {
   docFileName,
   uploadVerificationFile,
 } from '../lib/verification';
-import { accessLevelLabel } from '../lib/rbac';
+import { accessLevelLabel, hasApplicationOnFile } from '../lib/rbac';
 import type { Municipality, UserProfile } from '../types';
 
 interface AccessRequestModalProps {
@@ -17,12 +17,75 @@ interface AccessRequestModalProps {
   onSubmitted?: () => void;
 }
 
+/** Draft storage key. One draft per applicant, kept for the browser session. */
+const DRAFT_PREFIX = 'tuklas:access-request:';
+
+interface RequestDraft {
+  fullName: string;
+  tier: string;
+  municipalityId: string;
+  department: string;
+  position: string;
+  contact: string;
+  reason: string;
+}
+
+function draftKey(userId: string): string {
+  return `${DRAFT_PREFIX}${userId}`;
+}
+
+function readDraft(userId: string): RequestDraft | null {
+  try {
+    const raw = window.sessionStorage.getItem(draftKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RequestDraft>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const text = (value: unknown) => (typeof value === 'string' ? value : '');
+    return {
+      fullName: text(parsed.fullName),
+      tier: text(parsed.tier),
+      municipalityId: text(parsed.municipalityId),
+      department: text(parsed.department),
+      position: text(parsed.position),
+      contact: text(parsed.contact),
+      reason: text(parsed.reason),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(userId: string, draft: RequestDraft) {
+  try {
+    window.sessionStorage.setItem(draftKey(userId), JSON.stringify(draft));
+  } catch {
+    // Private mode or a full quota: the form still works, it just cannot persist.
+  }
+}
+
+function clearDraft(userId: string) {
+  try {
+    window.sessionStorage.removeItem(draftKey(userId));
+  } catch {
+    // Ignore — nothing to clean up.
+  }
+}
+
+/** Next tier an applicant may ask for, clamped to 2–4. */
+function nextTier(profile: UserProfile): number {
+  return Math.min(Math.max(profile.role_tier + 1, 2), 4);
+}
+
 /**
- * "Request Higher Access" form for Tier 1–3 accounts.
+ * "Request Higher Access" / "Apply for LGU access" form for Tier 0–3 accounts.
  *
  * Uploads verification documents to the private `admin-verification-docs`
  * bucket and writes the request fields on `public.users`, where the Level 4
  * reviewer inspects them in Admin & User Approvals.
+ *
+ * Text fields are saved to `sessionStorage` per user, so a browser refresh no
+ * longer wipes the form. Attached files cannot be serialised, so a refresh
+ * still asks the applicant to attach them again.
  */
 export function AccessRequestModal({
   open,
@@ -32,7 +95,7 @@ export function AccessRequestModal({
   onSubmitted,
 }: AccessRequestModalProps) {
   const [fullName, setFullName] = useState(profile.full_name);
-  const [tier, setTier] = useState(Math.min(Math.max(profile.role_tier + 1, 2), 4));
+  const [tier, setTier] = useState(nextTier(profile));
   const [municipalityId, setMunicipalityId] = useState(profile.municipality_id ?? '');
   const [department, setDepartment] = useState(profile.department_office ?? '');
   const [position, setPosition] = useState(profile.official_position ?? '');
@@ -42,22 +105,68 @@ export function AccessRequestModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  /** A filed request locks the form until a Level 4 reviewer decides. */
+  const locked = hasApplicationOnFile(profile);
+  const rejected = profile.approval_status === 'rejected';
+
+  // Load the saved draft once per opening. This deliberately ignores identity
+  // changes of `profile` so attaching a file (which reloads the profile row)
+  // never resets what the applicant already typed.
   useEffect(() => {
-    if (!open) return;
-    setFullName(profile.full_name);
-    setTier(Math.min(Math.max(profile.role_tier + 1, 2), 4));
-    setMunicipalityId(profile.municipality_id ?? '');
-    setDepartment(profile.department_office ?? '');
-    setPosition(profile.official_position ?? '');
-    setContact(profile.contact_number ?? '');
-    setReason('');
+    if (!open) {
+      setHydrated(false);
+      return;
+    }
+    if (hydrated) return;
+    const draft = readDraft(profile.id);
+    const draftTier = Number(draft?.tier ?? '');
+    setFullName(draft?.fullName || profile.full_name);
+    setTier(
+      Number.isFinite(draftTier) && draftTier >= 2 && draftTier <= 4
+        ? draftTier
+        : nextTier(profile),
+    );
+    setMunicipalityId(draft?.municipalityId || profile.municipality_id || '');
+    setDepartment(draft?.department || profile.department_office || '');
+    setPosition(draft?.position || profile.official_position || '');
+    setContact(draft?.contact || profile.contact_number || '');
+    setReason(draft?.reason ?? '');
     setFiles([]);
     setError(null);
     setDone(false);
     setBusy(false);
-  }, [open, profile]);
+    setHydrated(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, hydrated]);
+
+  // Persist the typed values on every change.
+  useEffect(() => {
+    if (!open || !hydrated || done) return;
+    saveDraft(profile.id, {
+      fullName,
+      tier: String(tier),
+      municipalityId,
+      department,
+      position,
+      contact,
+      reason,
+    });
+  }, [
+    open,
+    hydrated,
+    done,
+    profile.id,
+    fullName,
+    tier,
+    municipalityId,
+    department,
+    position,
+    contact,
+    reason,
+  ]);
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -93,7 +202,7 @@ export function AccessRequestModal({
   };
 
   const submit = async () => {
-    if (busy) return;
+    if (busy || locked) return;
     setError(null);
     if (fullName.trim().split(/\s+/).length < 2) {
       setError('Enter your full legal name (first and last name).');
@@ -154,6 +263,9 @@ export function AccessRequestModal({
 
       if (updateError) throw new Error(describeError(updateError));
 
+      // The request now lives in the database; the local draft is obsolete.
+      clearDraft(profile.id);
+      setFiles([]);
       setDone(true);
       onSubmitted?.();
     } catch (submitError) {
@@ -163,15 +275,19 @@ export function AccessRequestModal({
     }
   };
 
+  const requestedDocs = (profile.verification_doc_urls ?? []).filter(
+    (path): path is string => typeof path === 'string' && path.length > 0,
+  );
+
   return (
     <Modal
       open={open}
-      title="Request higher access"
+      title={locked ? 'Review your access application' : 'Request higher access'}
       subtitle={`${profile.full_name} · currently ${accessLevelLabel(profile.role_tier)}`}
       onClose={busy ? () => undefined : onClose}
       width="max-w-2xl"
       footer={
-        done ? (
+        done || locked ? (
           <Button onClick={onClose}>Close</Button>
         ) : (
           <>
@@ -180,7 +296,7 @@ export function AccessRequestModal({
             </Button>
             <Button onClick={() => void submit()} disabled={busy}>
               {busy ? <Spinner className="h-4 w-4 border-white/40 border-t-white" /> : null}
-              {busy ? 'Submitting…' : 'Submit request'}
+              {busy ? 'Submitting…' : rejected ? 'Resubmit request' : 'Submit request'}
             </Button>
           </>
         )
@@ -194,12 +310,55 @@ export function AccessRequestModal({
             decision is recorded.
           </Alert>
           <p className="text-sm text-slate-500">
-            You can keep using the portal with your current permissions.
+            You can keep using the portal with your current permissions. If a
+            reviewer rejects the request, you can correct it and resubmit.
           </p>
+        </div>
+      ) : locked ? (
+        <div className="space-y-4">
+          <Alert tone="info" title="Application under review">
+            You already have a request on file. A Level 4 reviewer will inspect it
+            in Admin &amp; User Approvals. Wait for the decision before you send a
+            new one.
+          </Alert>
+          <dl className="grid gap-3 rounded-lg border border-slate-200 bg-surface/60 p-4 text-sm sm:grid-cols-2">
+            <Info
+              label="Requested access"
+              value={accessLevelLabel(profile.requested_role_tier ?? nextTier(profile))}
+            />
+            <Info label="Municipality" value={profile.requested_municipality} />
+            <Info label="Department / office" value={profile.department_office} />
+            <Info label="Official position" value={profile.official_position} />
+            <Info label="Contact number" value={profile.contact_number} />
+            <Info
+              label="Requested at"
+              value={
+                profile.requested_at
+                  ? new Date(profile.requested_at).toLocaleString('en-PH')
+                  : null
+              }
+            />
+            <Info label="Justification" value={profile.request_reason} />
+            <Info
+              label="Documents"
+              value={
+                requestedDocs.length > 0
+                  ? requestedDocs.map((path) => docFileName(path)).join(', ')
+                  : 'None uploaded'
+              }
+            />
+          </dl>
         </div>
       ) : (
         <div className="space-y-4">
           {error ? <Alert tone="error">{error}</Alert> : null}
+          {rejected ? (
+            <Alert tone="info" title="Correct your previous application">
+              {profile.review_notes
+                ? `Reviewer note: ${profile.review_notes}`
+                : 'Update the details or documents that were not accepted, then send the request again.'}
+            </Alert>
+          ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full legal name" required>
@@ -299,7 +458,8 @@ export function AccessRequestModal({
             {files.length === 0 ? (
               <p className="mt-2 text-xs text-amber-700">
                 At least one document (Official LGU ID, endorsement letter or
-                authorization memo) is required.
+                authorization memo) is required. A browser refresh keeps your typed
+                fields but clears attached files, so attach them again.
               </p>
             ) : (
               <ul className="mt-2 space-y-1">
@@ -326,10 +486,22 @@ export function AccessRequestModal({
 
           <Alert tone="info">
             Documents are stored in a private bucket. Only you and the Level 4
-            Provincial IT Admin can open them.
+            Provincial IT Admin can open them. Your typed answers are kept in this
+            browser tab, so a refresh does not clear them.
           </Alert>
         </div>
       )}
     </Modal>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div className="sm:col-span-2">
+      <dt className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        {label}
+      </dt>
+      <dd className="mt-0.5 break-words text-slate-700">{value || '—'}</dd>
+    </div>
   );
 }

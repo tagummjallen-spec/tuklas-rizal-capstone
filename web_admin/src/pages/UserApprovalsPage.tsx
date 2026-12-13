@@ -34,12 +34,13 @@ interface UserApprovalsPageProps {
   onReviewed?: () => void;
 }
 
-type StatusFilter = 'all' | 'pending' | 'approved';
+type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
 const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'pending', label: 'Pending Approval' },
   { key: 'approved', label: 'Approved Admins' },
+  { key: 'rejected', label: 'Rejected' },
 ];
 
 /** Levels a Provincial Super Admin can hand out from this screen. */
@@ -154,8 +155,9 @@ export default function UserApprovalsPage({
     let rejected = 0;
     for (const user of users) {
       const status = statusOf(user);
+      // A rejected request is a closed decision, not a pending one.
       if (status === 'rejected') rejected += 1;
-      if (!user.is_approved) pending += 1;
+      else if (!user.is_approved) pending += 1;
       if (status === 'approved' && user.role_tier >= 2) approvedAdmins += 1;
     }
     return { pending, approvedAdmins, rejected, total: users.length };
@@ -165,7 +167,8 @@ export default function UserApprovalsPage({
     const needle = query.trim().toLowerCase();
     return users.filter((user) => {
       const status = statusOf(user);
-      if (filter === 'pending' && user.is_approved) return false;
+      if (filter === 'pending' && status !== 'pending') return false;
+      if (filter === 'rejected' && status !== 'rejected') return false;
       if (filter === 'approved' && !(status === 'approved' && user.role_tier >= 2)) {
         return false;
       }
@@ -242,30 +245,42 @@ export default function UserApprovalsPage({
     setConfirm(null);
   };
 
+  /**
+   * Denies only the pending upgrade. `role_tier` and `is_approved` are left
+   * untouched, so an approved Level 1 Barangay official keeps that access.
+   */
   const reject = async (user: UserProfile) => {
+    if (!hasApprovalColumns(user)) {
+      setToast({
+        tone: 'error',
+        message:
+          'Run supabase/role_tier_unassigned_rbac.sql first: the approval columns are missing, so a rejection cannot be recorded.',
+      });
+      setConfirm(null);
+      return;
+    }
     const payload: Record<string, unknown> = {
-      is_approved: false,
-      role_tier: 1,
-      role_title: roleTitleFor(1),
+      approval_status: 'rejected',
       ...reviewPayload(user),
     };
-    if (hasApprovalColumns(user)) payload.approval_status = 'rejected';
     const ok = await patchUser(user, payload);
     if (ok) {
       setToast({
         tone: 'info',
-        message: `Access rejected for ${user.full_name}.`,
+        message: `Upgrade rejected for ${user.full_name}. Existing access is unchanged.`,
       });
       setInspectTarget(null);
     }
     setConfirm(null);
   };
 
+  /** Removes staff access completely: the account becomes unassigned (tier 0). */
   const revoke = async (user: UserProfile) => {
     const payload: Record<string, unknown> = {
       is_approved: false,
-      role_tier: 1,
-      role_title: roleTitleFor(1),
+      role_tier: 0,
+      role_title: roleTitleFor(0),
+      municipality_id: null,
       ...reviewPayload(user),
     };
     if (hasApprovalColumns(user)) payload.approval_status = 'rejected';
@@ -273,7 +288,7 @@ export default function UserApprovalsPage({
     if (ok) {
       setToast({
         tone: 'info',
-        message: `Administrative access revoked for ${user.full_name}.`,
+        message: `Administrative access revoked for ${user.full_name}. The account is now unassigned.`,
       });
       setInspectTarget(null);
     }
@@ -348,18 +363,16 @@ export default function UserApprovalsPage({
       });
       return;
     }
+    // Only the upgrade request is denied; the current tier is preserved.
     const payload: Record<string, unknown> = {
-      is_approved: false,
-      role_tier: 1,
-      role_title: roleTitleFor(1),
+      approval_status: 'rejected',
       ...reviewPayload(inspectTarget),
     };
-    if (hasApprovalColumns(inspectTarget)) payload.approval_status = 'rejected';
     const ok = await patchUser(inspectTarget, payload);
     if (ok) {
       setToast({
         tone: 'info',
-        message: `Access rejected for ${inspectTarget.full_name}.`,
+        message: `Upgrade rejected for ${inspectTarget.full_name}. Existing access is unchanged.`,
       });
       setInspectTarget(null);
     }
@@ -369,8 +382,9 @@ export default function UserApprovalsPage({
     if (!inspectTarget) return;
     const payload: Record<string, unknown> = {
       is_approved: false,
-      role_tier: 1,
-      role_title: roleTitleFor(1),
+      role_tier: 0,
+      role_title: roleTitleFor(0),
+      municipality_id: null,
       ...reviewPayload(inspectTarget),
     };
     if (hasApprovalColumns(inspectTarget)) payload.approval_status = 'rejected';
@@ -378,7 +392,7 @@ export default function UserApprovalsPage({
     if (ok) {
       setToast({
         tone: 'info',
-        message: `Administrative access revoked for ${inspectTarget.full_name}.`,
+        message: `Administrative access revoked for ${inspectTarget.full_name}. The account is now unassigned.`,
       });
       setInspectTarget(null);
     }
@@ -410,14 +424,14 @@ export default function UserApprovalsPage({
           variant: 'primary' as const,
         },
         reject: {
-          title: 'Reject this request?',
-          body: `${confirm.user.full_name} keeps a resident account but loses administrative access. This is recorded in the approval audit trail.`,
+          title: 'Reject this upgrade request?',
+          body: `${confirm.user.full_name} keeps the access they already have. Only the new request is denied, and they can correct it and resubmit.`,
           cta: 'Reject request',
           variant: 'danger' as const,
         },
         revoke: {
           title: 'Revoke administrative access?',
-          body: `${confirm.user.full_name} will drop to Level 1 access. Their events and listings stay in the portal, but they can no longer review or publish.`,
+          body: `${confirm.user.full_name} becomes an unassigned account with no municipality. Their events and listings stay in the portal, but they can no longer sign in to the dashboard.`,
           cta: 'Revoke access',
           variant: 'danger' as const,
         },
@@ -613,7 +627,7 @@ export default function UserApprovalsPage({
                                 <Icon name="shield" className="h-3.5 w-3.5" />
                                 Inspect &amp; Review
                               </Button>
-                              {!user.is_approved ? (
+                              {status !== 'rejected' && !user.is_approved ? (
                                 <Button
                                   className="!px-2.5 !py-1 text-xs"
                                   disabled={busy || user.id === profile.id}
@@ -623,6 +637,11 @@ export default function UserApprovalsPage({
                                 >
                                   Approve
                                 </Button>
+                              ) : null}
+                              {status === 'rejected' ? (
+                                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                                  Locked · awaiting resubmission
+                                </span>
                               ) : null}
                               <Button
                                 variant="outline"
@@ -696,22 +715,30 @@ export default function UserApprovalsPage({
                   Revoke Access
                 </Button>
               ) : null}
-              <Button
-                variant="danger"
-                disabled={busyId !== null}
-                onClick={() => void rejectInspected()}
-              >
-                Reject with Reason
-              </Button>
-              <Button
-                disabled={busyId !== null}
-                onClick={() => void approveInspected()}
-              >
-                {busyId !== null ? (
-                  <Spinner className="h-4 w-4 border-white/40 border-t-white" />
-                ) : null}
-                Approve &amp; Assign Tier
-              </Button>
+              {statusOf(inspectTarget) !== 'rejected' ? (
+                <>
+                  <Button
+                    variant="danger"
+                    disabled={busyId !== null}
+                    onClick={() => void rejectInspected()}
+                  >
+                    Reject with Reason
+                  </Button>
+                  <Button
+                    disabled={busyId !== null}
+                    onClick={() => void approveInspected()}
+                  >
+                    {busyId !== null ? (
+                      <Spinner className="h-4 w-4 border-white/40 border-t-white" />
+                    ) : null}
+                    Approve &amp; Assign Tier
+                  </Button>
+                </>
+              ) : (
+                <span className="text-xs font-semibold text-slate-400">
+                  Rejected · the applicant must resubmit
+                </span>
+              )}
             </>
           ) : null
         }

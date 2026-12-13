@@ -46,7 +46,8 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   signUp: (input: SignUpInput) => Promise<{ needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
+  /** `silent` skips the full-page splash, e.g. for a background focus refresh. */
+  refreshProfile: (silent?: boolean) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -54,6 +55,64 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 function metaString(meta: Record<string, unknown>, key: string): string | null {
   const value = meta[key];
   return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/**
+ * Reads `role_tier` from auth metadata. Anything missing or out of range means
+ * tier 0 (unassigned): a new account never starts as Barangay staff.
+ */
+function metaRoleTier(meta: Record<string, unknown>): number {
+  const parsed = Number(meta.role_tier ?? 0);
+  if (!Number.isFinite(parsed)) return 0;
+  const tier = Math.trunc(parsed);
+  return tier >= 0 && tier <= 4 ? tier : 0;
+}
+
+/** Titles the mobile app used for tourist accounts before tier 0 existed. */
+const RESIDENT_TITLES = new Set([
+  'resident & tourist',
+  'resident and tourist',
+  'resident/tourist',
+  'tourist',
+  'general user',
+  'guest',
+]);
+
+/**
+ * Legacy mobile writes used `role_tier = 1` together with a resident title.
+ * Those rows are not barangay staff, so the portal reads them as tier 0.
+ */
+function withNormalizedRole(profile: UserProfile): UserProfile {
+  const title = (profile.role_title ?? '').trim().toLowerCase();
+  if (profile.role_tier <= 1 && RESIDENT_TITLES.has(title)) {
+    return { ...profile, role_tier: 0, role_title: roleTitleFor(0) };
+  }
+  return profile;
+}
+
+/**
+ * Canonical redirect target for Supabase auth (Google OAuth + email links).
+ *
+ * Google shows "Error 400: the server cannot process the request" when the
+ * redirect URI is not allowlisted. Two consoles must agree, exactly:
+ *
+ *  1. Supabase → Authentication → URL Configuration → Redirect URLs
+ *       https://<your-site>/                (production)
+ *       http://localhost:5173/              (Vite dev, keep the trailing slash)
+ *     and Site URL = the production origin.
+ *  2. Google Cloud → APIs & Services → Credentials → OAuth 2.0 Client
+ *       Authorized redirect URI:
+ *       https://<project-ref>.supabase.co/auth/v1/callback
+ *     Authorized JavaScript origin: https://<your-site>
+ *
+ * Never add a hash route and never drop the trailing slash. Set VITE_SITE_URL
+ * to the production origin when the portal is served from a custom domain.
+ */
+function authRedirectUrl(): string {
+  const configured = (import.meta.env.VITE_SITE_URL as string | undefined)?.trim();
+  const origin =
+    configured && configured.length > 0 ? configured : window.location.origin;
+  return `${origin.replace(/\/+$/, '')}/`;
 }
 
 /** True when the Supabase user authenticated with a Google account. */
@@ -74,8 +133,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * (email-confirmation signups have no session at registration time) it is
    * provisioned from the auth metadata with `is_approved = false`.
    */
-  const loadProfile = useCallback(async (current: Session) => {
-    setLoading(true);
+  const loadProfile = useCallback(
+    async (current: Session, options?: { silent?: boolean }) => {
+    if (!options?.silent) setLoading(true);
     setError(null);
     try {
     // Email/password accounts without a confirmed address never get portal
@@ -96,7 +156,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (fetchError) {
       setError(describeError(fetchError));
-      setProfile(null);
+      // A silent background refresh must not sign the officer out on a blip.
+      if (!options?.silent) setProfile(null);
       setLoading(false);
       return;
     }
@@ -126,12 +187,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .select('*')
         .eq('id', current.user.id)
         .maybeSingle();
-      setProfile((refreshed as UserProfile | null) ?? (data as UserProfile));
+      setProfile(
+        withNormalizedRole(
+          (refreshed as UserProfile | null) ?? (data as UserProfile),
+        ),
+      );
       setLoading(false);
       return;
     }
 
-    const tier = Number(meta.role_tier ?? 1) || 1;
+    // A first sign-in is unassigned until a Level 4 admin approves it. Creating
+    // the row as tier 1 (Barangay) was the cause of the wrong role assignment.
+    const tier = metaRoleTier(meta);
 
     const { error: insertError } = await supabase.from('users').insert({
       id: current.user.id,
@@ -139,9 +206,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       full_name: googleName ?? metaString(meta, 'full_name') ?? 'LGU Staff',
       avatar_url: googleAvatar,
       role_tier: tier,
-      role_title: metaString(meta, 'role_title') ?? roleTitleFor(tier),
+      role_title: tier === 0 ? roleTitleFor(0) : roleTitleFor(tier),
       municipality_id: metaString(meta, 'municipality_id'),
-      barangay_id: metaString(meta, 'barangay_id'),
+      barangay_id: tier === 1 ? metaString(meta, 'barangay_id') : null,
       is_approved: false,
     });
 
@@ -151,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           insertError,
         )}`,
       );
-      setProfile(null);
+      if (!options?.silent) setProfile(null);
       setLoading(false);
       return;
     }
@@ -162,14 +229,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', current.user.id)
       .maybeSingle();
 
-    setProfile((created as UserProfile | null) ?? null);
+    setProfile(
+      created ? withNormalizedRole(created as UserProfile) : null,
+    );
     } catch (caught) {
       setError(describeError(caught));
-      setProfile(null);
+      if (!options?.silent) setProfile(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -253,7 +324,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: email.trim(),
       options: {
         shouldCreateUser: false,
-        emailRedirectTo: `${window.location.origin}/`,
+        emailRedirectTo: authRedirectUrl(),
       },
     });
     if (otpError) throw otpError;
@@ -277,7 +348,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/`,
+        redirectTo: authRedirectUrl(),
+        // Ask Google to keep the account picker so a shared LGU laptop cannot
+        // silently reuse another officer's Google session.
+        queryParams: { prompt: 'select_account' },
       },
     });
     if (oauthError) throw new Error(describeError(oauthError));
@@ -293,7 +367,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: input.email.trim(),
         password: input.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/`,
+          emailRedirectTo: authRedirectUrl(),
           data: {
             full_name: input.fullName.trim(),
             role_tier: input.roleTier,
@@ -347,18 +421,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const refreshProfile = useCallback(async () => {
-    try {
-      const { data, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) {
-        setError(describeError(sessionError));
-        return;
+  const refreshProfile = useCallback(
+    async (silent = false) => {
+      try {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) {
+          setError(describeError(sessionError));
+          return;
+        }
+        if (data.session) await loadProfile(data.session, { silent });
+      } catch (caught) {
+        setError(describeError(caught));
       }
-      if (data.session) await loadProfile(data.session);
-    } catch (caught) {
-      setError(describeError(caught));
-    }
-  }, [loadProfile]);
+    },
+    [loadProfile],
+  );
+
+  // An LGU admin changes another account's role and municipality from a
+  // different browser. Re-read this profile whenever the tab regains focus so
+  // an approved officer never keeps the stale "no municipality assigned"
+  // state after a transfer or upgrade.
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') void refreshProfile(true);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [refreshProfile]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

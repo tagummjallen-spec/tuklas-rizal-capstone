@@ -29,6 +29,45 @@ function statusTone(status: InquiryStatus): 'gold' | 'blue' | 'green' {
 
 const REPLY_MAX = 1000;
 
+/**
+ * Reply drafts are private to one coordinator and one inquiry.
+ *
+ * The text was previously keyed only by inquiry id, so a saved or half-typed
+ * reply could surface in another coordinator's box. The key now carries the
+ * signed-in account id as well.
+ */
+function draftKey(coordinatorId: string, inquiryId: string): string {
+  return `tuklas:inquiry-draft:${coordinatorId}:${inquiryId}`;
+}
+
+function readDraft(coordinatorId: string, inquiryId: string): string | null {
+  try {
+    return window.sessionStorage.getItem(draftKey(coordinatorId, inquiryId));
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(coordinatorId: string, inquiryId: string, value: string) {
+  try {
+    if (value.trim() === '') {
+      window.sessionStorage.removeItem(draftKey(coordinatorId, inquiryId));
+      return;
+    }
+    window.sessionStorage.setItem(draftKey(coordinatorId, inquiryId), value);
+  } catch {
+    // Storage blocked: the reply still works, it just is not remembered.
+  }
+}
+
+function clearDraft(coordinatorId: string, inquiryId: string) {
+  try {
+    window.sessionStorage.removeItem(draftKey(coordinatorId, inquiryId));
+  } catch {
+    // Nothing to clean up.
+  }
+}
+
 export default function InquiriesPage({ profile, lookups }: InquiriesPageProps) {
   const provincial = isProvincial(profile);
   const scope = municipalityScope(profile);
@@ -63,7 +102,11 @@ export default function InquiriesPage({ profile, lookups }: InquiriesPageProps) 
       setInquiries(records);
       setReplies(
         Object.fromEntries(
-          records.map((inquiry) => [inquiry.id, inquiry.coordinator_reply ?? '']),
+          records.map((inquiry) => [
+            inquiry.id,
+            // An unsent draft for this coordinator wins over the saved reply.
+            readDraft(profile.id, inquiry.id) ?? inquiry.coordinator_reply ?? '',
+          ]),
         ),
       );
     } catch (caught) {
@@ -71,7 +114,7 @@ export default function InquiriesPage({ profile, lookups }: InquiriesPageProps) 
     } finally {
       setLoading(false);
     }
-  }, [filters]);
+  }, [filters, profile.id]);
 
   useEffect(() => {
     void load();
@@ -120,6 +163,7 @@ export default function InquiriesPage({ profile, lookups }: InquiriesPageProps) 
         setActionError(describeError(updateError));
       } else {
         setNotice(successMessage);
+        clearDraft(profile.id, inquiry.id);
         await load();
       }
     } catch (caught) {
@@ -303,9 +347,14 @@ export default function InquiriesPage({ profile, lookups }: InquiriesPageProps) 
                       rows={3}
                       value={replies[inquiry.id] ?? ''}
                       maxLength={REPLY_MAX}
-                      onChange={(event) =>
-                        setReplies({ ...replies, [inquiry.id]: event.target.value })
-                      }
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setReplies((current) => ({
+                          ...current,
+                          [inquiry.id]: value,
+                        }));
+                        writeDraft(profile.id, inquiry.id, value);
+                      }}
                       placeholder="Respond to the tourist with schedules, directions or contact details…"
                     />
                     <div className="mt-2 flex justify-end">

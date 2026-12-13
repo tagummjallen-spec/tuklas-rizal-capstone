@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Layout } from './components/Layout';
 import { Alert, Button, Card, Spinner } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -14,6 +14,47 @@ import PoisPage from './pages/PoisPage';
 import PromotePage from './pages/PromotePage';
 import UserApprovalsPage from './pages/UserApprovalsPage';
 
+/** Every view the shell can show, used to validate a deep link. */
+const VIEW_KEYS: ViewKey[] = [
+  'dashboard',
+  'events',
+  'pois',
+  'inquiries',
+  'promote',
+  'users',
+];
+
+/**
+ * Reads the active view from `?view=events`.
+ *
+ * A query parameter is used instead of a hash because Supabase sends OAuth
+ * tokens back in the URL fragment; a hash route would collide with it.
+ */
+function readViewFromUrl(): ViewKey {
+  try {
+    const value = new URLSearchParams(window.location.search).get('view');
+    if (value && (VIEW_KEYS as string[]).includes(value)) return value as ViewKey;
+  } catch {
+    // Malformed URL — fall through to the dashboard.
+  }
+  return 'dashboard';
+}
+
+/** Keeps the URL in step with the shell so a refresh restores the same view. */
+function writeViewToUrl(view: ViewKey) {
+  try {
+    const url = new URL(window.location.href);
+    const current = url.searchParams.get('view');
+    if (current === view) return;
+    // Leave a clean origin for the default view instead of adding `?view=`.
+    if (view === 'dashboard' && current === null) return;
+    url.searchParams.set('view', view);
+    window.history.replaceState({ view }, '', url.toString());
+  } catch {
+    // History is unavailable (private mode). The view still works in memory.
+  }
+}
+
 function Splash({ label }: { label: string }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-sm text-slate-500">
@@ -28,12 +69,28 @@ function Splash({ label }: { label: string }) {
 function Portal() {
   const { session, profile, loading, error, signOut, refreshProfile } = useAuth();
   const lookups = useLookups();
-  const [view, setView] = useState<ViewKey>('dashboard');
+  const [view, setView] = useState<ViewKey>(readViewFromUrl);
   const [pendingRefresh, setPendingRefresh] = useState(0);
   const pendingApprovals = usePendingApprovals(
     Boolean(profile && profile.role_tier >= 4 && isApprovedProfile(profile)),
     `${view}-${pendingRefresh}`,
   );
+
+  // Keep `?view=` in step with the shell, and answer the back/forward buttons.
+  useEffect(() => {
+    writeViewToUrl(view);
+  }, [view]);
+
+  useEffect(() => {
+    const onPopState = () => setView(readViewFromUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = useCallback((next: ViewKey) => {
+    setView(next);
+    writeViewToUrl(next);
+  }, []);
 
   if (!session) {
     return (
@@ -71,9 +128,10 @@ function Portal() {
   if (!profile) return <Splash label="Preparing your portal…" />;
 
   // Google and email sign-ins are gated the same way: role_tier + approval are
-  // read from public.users after the OAuth redirect resolves. Unapproved LGU
-  // staff land on the pending/request-access state instead of the dashboard.
-  if (!isApprovedProfile(profile)) {
+  // read from public.users after the OAuth redirect resolves. An unapproved
+  // account, or an approved account with no LGU role (tier 0), lands on the
+  // pending/request-access state instead of the dashboard.
+  if (!isApprovedProfile(profile) || profile.role_tier < 1) {
     return (
       <PendingApprovalPage
         profile={profile}
@@ -92,13 +150,13 @@ function Portal() {
     <Layout
       profile={profile}
       active={activeView}
-      onNavigate={setView}
+      onNavigate={navigate}
       municipalities={lookups.municipalities}
       onSignOut={() => void signOut()}
       pendingApprovals={pendingApprovals}
     >
       {activeView === 'dashboard' ? (
-        <DashboardPage profile={profile} lookups={lookups} onNavigate={setView} />
+        <DashboardPage profile={profile} lookups={lookups} onNavigate={navigate} />
       ) : null}
       {activeView === 'events' ? (
         <EventsPage profile={profile} lookups={lookups} />

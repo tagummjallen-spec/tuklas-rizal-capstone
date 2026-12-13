@@ -6,6 +6,7 @@ import { Badge, Button, Modal } from './ui';
 import {
   NAV_ITEMS,
   TIER_LABELS,
+  hasApplicationOnFile,
   isProvincial,
   type ViewKey,
 } from '../lib/rbac';
@@ -43,6 +44,10 @@ export function Layout({
     : municipality?.name ?? 'Municipality not assigned';
   const roleLabel = TIER_LABELS[profile.role_tier] ?? 'LGU Staff';
   const canRequestHigherAccess = profile.role_tier <= 3;
+  // A filed request locks the action: the button opens the read-only review
+  // instead of starting a duplicate application.
+  const applicationOnFile = hasApplicationOnFile(profile);
+  const applicationRejected = profile.approval_status === 'rejected';
   const initials =
     profile.full_name
       .split(' ')
@@ -128,7 +133,11 @@ export function Layout({
             className="mt-3 flex w-full items-center gap-2 rounded-lg bg-white/5 px-2 py-2 text-xs font-semibold text-gold transition hover:bg-white/10"
           >
             <Icon name="shield" className="h-4 w-4" />
-            Request higher access
+            {applicationOnFile
+              ? 'Review Application'
+              : applicationRejected
+                ? 'Edit Application'
+                : 'Request higher access'}
           </button>
         ) : null}
         <button
