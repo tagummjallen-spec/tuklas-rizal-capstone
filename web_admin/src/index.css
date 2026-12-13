@@ -12,13 +12,21 @@ body {
   @apply bg-surface text-slate-800 antialiased;
 }
 
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  @apply bg-slate-950 text-slate-200;
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-slate-300;
+  @apply rounded-full bg-slate-300 dark:bg-slate-600;
 }
 
 ::-webkit-scrollbar-track {
@@ -27,14 +35,142 @@ body {
 
 @layer components {
   .field-label {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500;
+    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400;
   }
 
+  /* Crisp 1px border, shared by every text, select and textarea control. */
   .field-control {
-    @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/20 disabled:cursor-not-allowed disabled:bg-slate-100;
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-forest focus:ring-2 focus:ring-forest/20 disabled:cursor-not-allowed disabled:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-gold dark:focus:ring-gold/30 dark:disabled:bg-slate-800;
+  }
+
+  /* Missing or invalid value: red border plus a red focus ring. */
+  .field-control-error {
+    @apply border-red-400 ring-1 ring-red-300 focus:border-red-500 focus:ring-red-300 dark:border-red-500 dark:ring-red-500/40 dark:focus:border-red-400;
   }
 
   .table-head {
-    @apply bg-forest-soft/60 text-left text-[11px] font-semibold uppercase tracking-wider text-forest;
+    @apply bg-forest-soft/60 text-left text-[11px] font-semibold uppercase tracking-wider text-forest dark:bg-slate-800 dark:text-slate-300;
   }
+}
+
+/*
+ * Dark-mode surface safety net.
+ *
+ * Pages still use light-only utility classes such as `bg-white` and
+ * `text-slate-700`. These rules flip those surfaces and text tones when
+ * `<html class="dark">` is set, so every page, modal and table stays readable
+ * without rewriting each class by hand.
+ */
+html.dark .bg-white:not([class*='bg-white/']) {
+  background-color: #0b1220;
+}
+
+html.dark [class*='bg-white/'] {
+  background-color: rgba(11, 18, 32, 0.92);
+}
+
+html.dark .bg-surface {
+  background-color: #060b16;
+}
+
+html.dark [class*='bg-surface/'] {
+  background-color: rgba(30, 41, 59, 0.45);
+}
+
+html.dark .bg-slate-100,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-200:hover {
+  background-color: #1e293b;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #0f172a;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300 {
+  border-color: #1e293b;
+}
+
+html.dark [class*='divide-slate-100'] > :not([hidden]) ~ :not([hidden]),
+html.dark [class*='divide-slate-200'] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b;
+}
+
+html.dark .text-slate-800,
+html.dark .text-slate-700 {
+  color: #e2e8f0;
+}
+
+html.dark .text-slate-600 {
+  color: #cbd5e1;
+}
+
+html.dark .text-slate-500 {
+  color: #94a3b8;
+}
+
+html.dark .text-slate-400 {
+  color: #8494ac;
+}
+
+html.dark .text-forest {
+  color: #b9e3b3;
+}
+
+/* Gold surfaces keep their dark-green text for contrast. */
+html.dark .bg-gold.text-forest,
+html.dark .bg-gold .text-forest {
+  color: #033300;
+}
+
+html.dark .bg-forest-soft {
+  background-color: #132a1a;
+}
+
+html.dark .bg-red-50 {
+  background-color: #3f1519;
+}
+
+html.dark .bg-red-100 {
+  background-color: #4c1a1f;
+}
+
+html.dark .text-red-700,
+html.dark .text-red-800 {
+  color: #fca5a5;
+}
+
+html.dark .border-red-200 {
+  border-color: #7f1d1d;
+}
+
+html.dark .bg-amber-50 {
+  background-color: #3a2a08;
+}
+
+html.dark .text-amber-700,
+html.dark .text-amber-800 {
+  color: #fcd34d;
+}
+
+html.dark .border-amber-300 {
+  border-color: #92620b;
+}
+
+html.dark [class*='border-forest'] {
+  border-color: #3f6b44;
+}
+
+html.dark [class*='ring-slate-200'] {
+  --tw-ring-color: #1e293b;
+}
+
+html.dark .shadow-sm,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-xl,
+html.dark .shadow-2xl {
+  --tw-shadow-color: rgba(0, 0, 0, 0.6);
 }

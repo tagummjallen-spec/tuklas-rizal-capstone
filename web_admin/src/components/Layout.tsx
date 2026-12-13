@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { AccessRequestModal } from './AccessRequestModal';
@@ -10,6 +10,7 @@ import {
   isProvincial,
   type ViewKey,
 } from '../lib/rbac';
+import { applyTheme, readTheme, type Theme } from '../lib/theme';
 import type { Municipality, UserProfile } from '../types';
 
 interface LayoutProps {
@@ -18,7 +19,7 @@ interface LayoutProps {
   onNavigate: (view: ViewKey) => void;
   municipalities: Municipality[];
   onSignOut: () => void;
-  /** Live pending-approval count shown next to Admin & User Approvals. */
+  /** Live pending-approval count shown next to Account Approvals. */
   pendingApprovals?: number;
   children: ReactNode;
 }
@@ -35,6 +36,12 @@ export function Layout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [accessRequestOpen, setAccessRequestOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(readTheme);
+
+  // The choice is saved in localStorage and re-applied by the shell.
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const items = NAV_ITEMS.filter((item) => item.visible(profile));
   const activeItem = items.find((item) => item.key === active) ?? items[0];
@@ -62,15 +69,23 @@ export function Layout({
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold text-forest">
           <Icon name="pois" className="h-5 w-5" />
         </span>
-        <div>
+        <div className="min-w-0">
           <p className="text-base font-bold leading-tight">TuklasRizal</p>
           <p className="text-[11px] uppercase tracking-widest text-white/60">
-            LGU Web Admin
+            LGU Tourism Portal
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
+          aria-label="Close navigation"
+        >
+          <Icon name="close" className="h-4 w-4" />
+        </button>
       </div>
 
-      <div className="mx-5 rounded-lg bg-white/5 px-3 py-2.5">
+      <div className="mx-5 rounded-lg border border-white/10 bg-white/5 px-3 py-2.5">
         <p className="text-[10px] font-semibold uppercase tracking-widest text-white/50">
           Access scope
         </p>
@@ -95,6 +110,7 @@ export function Layout({
                   ? 'bg-gold text-forest shadow-sm'
                   : 'text-white/75 hover:bg-white/10 hover:text-white'
               }`}
+              aria-current={selected ? 'page' : undefined}
             >
               <Icon name={item.icon} className="h-5 w-5 shrink-0" />
               <span className="flex-1">{item.label}</span>
@@ -156,56 +172,76 @@ export function Layout({
   );
 
   return (
-    <div className="flex min-h-screen bg-surface">
+    <div className="flex min-h-screen bg-surface dark:bg-slate-950">
       <aside className="hidden w-64 shrink-0 lg:block">
-        <div className="fixed inset-y-0 left-0 w-64">{sidebar}</div>
+        <div className="fixed inset-y-0 left-0 w-64 border-r border-white/10">{sidebar}</div>
       </aside>
 
       {mobileOpen ? (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
-            className="absolute inset-0 bg-forest/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-forest/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
             role="presentation"
           />
-          <div className="absolute inset-y-0 left-0 w-72 shadow-2xl">{sidebar}</div>
+          <div className="absolute inset-y-0 left-0 w-[17rem] max-w-[85vw] shadow-2xl">
+            {sidebar}
+          </div>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-forest hover:bg-forest-soft lg:hidden"
+              className="rounded-lg border border-slate-200 p-2 text-forest hover:bg-forest-soft dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800 lg:hidden"
               aria-label="Open navigation"
+              aria-expanded={mobileOpen}
             >
               <Icon name="menu" />
             </button>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 TuklasRizal · Province of Rizal
               </p>
-              <h2 className="text-lg font-bold text-forest">
+              <h2 className="truncate text-base font-bold text-forest sm:text-lg dark:text-slate-100">
                 {activeItem?.label ?? 'Overview Dashboard'}
               </h2>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="green">{roleLabel}</Badge>
-            <Badge tone="gold">{scopeLabel}</Badge>
-            <span className="hidden text-xs text-slate-500 sm:inline">
+            <Badge tone="green" className="hidden sm:inline-flex">
+              {roleLabel}
+            </Badge>
+            <Badge tone="gold" className="hidden md:inline-flex">
+              {scopeLabel}
+            </Badge>
+            <span className="hidden text-xs text-slate-500 lg:inline dark:text-slate-400">
               {profile.is_approved ? 'Approved LGU account' : 'Pending approval'}
             </span>
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:border-forest hover:text-forest dark:border-slate-700 dark:text-slate-300 dark:hover:border-gold dark:hover:text-gold"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={theme === 'dark'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="h-4 w-4" />
+              <span className="hidden xl:inline">
+                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              </span>
+            </button>
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-3 py-5 sm:px-6 sm:py-6 lg:px-8">{children}</main>
 
-        <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6">
-          TuklasRizal — LGU Web Admin Portal · Discover Culture, Arts &amp; Tourism in
+        <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-[11px] text-slate-500 sm:px-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+          TuklasRizal — LGU Tourism Portal · Discover Culture, Arts &amp; Tourism in
           Rizal
         </footer>
       </div>
@@ -233,8 +269,8 @@ export function Layout({
           </>
         }
       >
-        <p className="text-sm text-slate-600">
-          Are you sure you want to sign out of TuklasRizal LGU Web Admin? Any
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Are you sure you want to sign out of the TuklasRizal LGU Tourism Portal? Any
           unsaved draft will be discarded.
         </p>
       </Modal>

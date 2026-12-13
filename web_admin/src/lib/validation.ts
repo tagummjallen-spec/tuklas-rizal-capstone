@@ -11,6 +11,45 @@ export const PASSWORD_INVALID =
   'Password must be at least 8 characters, with 1 uppercase letter, 1 lowercase letter and 1 number.';
 export const PASSWORDS_MISMATCH = 'Passwords do not match.';
 
+/** Accepted upload formats, quoted in every unsupported-file message. */
+export const VERIFICATION_FORMATS = 'PDF, JPG, PNG or WEBP';
+export const IMAGE_FORMATS = 'JPG, PNG, WEBP or GIF';
+export const CONTACT_DIGITS_MAX = 11;
+
+export function unsupportedFileMessage(fileName: string, accepted: string): string {
+  return `“${fileName}” is not a supported file format. Choose a ${accepted} file.`;
+}
+
+/** Digits only, 11 at most; a 63 country code becomes a leading 0. */
+export function contactDigits(value: string | null | undefined): string {
+  let digits = (value ?? '').replace(/\D/g, '');
+  if (digits.startsWith('63') && digits.length > CONTACT_DIGITS_MAX - 1) {
+    digits = `0${digits.slice(2)}`;
+  }
+  return digits.slice(0, CONTACT_DIGITS_MAX);
+}
+
+/** Formats as 0987 654 3210 while the user types. */
+export function formatContactNumber(value: string | null | undefined): string {
+  const digits = contactDigits(value);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 7) return `${digits.slice(0, 4)} ${digits.slice(4)}`;
+  return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+}
+
+export const CONTACT_INVALID =
+  'Enter a 7–11 digit contact number, for example 0987 654 3210.';
+
+export function validateContactNumber(
+  value: string | null | undefined,
+  required = true,
+): string | null {
+  const digits = contactDigits(value);
+  if (!digits) return required ? 'Contact number is required.' : null;
+  if (digits.length < 7) return CONTACT_INVALID;
+  return null;
+}
+
 const BLOCKED_DOMAINS = new Set([
   'example.com',
   'test.com',

@@ -7,6 +7,12 @@ import {
   uploadVerificationFile,
 } from '../lib/verification';
 import { accessLevelLabel, hasApplicationOnFile } from '../lib/rbac';
+import {
+  VERIFICATION_FORMATS,
+  formatContactNumber,
+  unsupportedFileMessage,
+  validateContactNumber,
+} from '../lib/validation';
 import type { Municipality, UserProfile } from '../types';
 
 interface AccessRequestModalProps {
@@ -81,7 +87,7 @@ function nextTier(profile: UserProfile): number {
  *
  * Uploads verification documents to the private `admin-verification-docs`
  * bucket and writes the request fields on `public.users`, where the Level 4
- * reviewer inspects them in Admin & User Approvals.
+ * reviewer inspects them in Account Approvals.
  *
  * Text fields are saved to `sessionStorage` per user, so a browser refresh no
  * longer wipes the form. Attached files cannot be serialised, so a refresh
@@ -104,6 +110,7 @@ export function AccessRequestModal({
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -136,6 +143,7 @@ export function AccessRequestModal({
     setReason(draft?.reason ?? '');
     setFiles([]);
     setError(null);
+    setFieldErrors({});
     setDone(false);
     setBusy(false);
     setHydrated(true);
@@ -182,12 +190,12 @@ export function AccessRequestModal({
         continue;
       }
       if (!/\.(jpe?g|png|webp|pdf)$/i.test(file.name)) {
-        setError(`${file.name} must be a JPG, PNG, WEBP or PDF.`);
+        setError(unsupportedFileMessage(file.name, VERIFICATION_FORMATS));
         continue;
       }
       const allowedMime = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf', ''];
       if (file.type && !allowedMime.includes(file.type)) {
-        setError(`${file.name} has an unsupported file type.`);
+        setError(unsupportedFileMessage(file.name, VERIFICATION_FORMATS));
         continue;
       }
       if (next.length >= 3) {
@@ -204,38 +212,40 @@ export function AccessRequestModal({
   const submit = async () => {
     if (busy || locked) return;
     setError(null);
-    if (fullName.trim().split(/\s+/).length < 2) {
-      setError('Enter your full legal name (first and last name).');
-      return;
+
+    const problems: Record<string, string> = {};
+    if (fullName.trim().split(/\s+/).filter(Boolean).length < 2) {
+      problems.fullName = 'Enter your full legal name (first and last name).';
     }
     if (!municipalityId) {
-      setError('Select the municipality you represent.');
-      return;
+      problems.municipalityId = 'Select the municipality you represent.';
     }
     if (department.trim().length < 3) {
-      setError('Enter your department or office name.');
-      return;
+      problems.department = 'Enter your department or office name.';
     }
     if (position.trim().length < 2) {
-      setError('Enter your official position or designation.');
-      return;
+      problems.position = 'Enter your official position or designation.';
     }
-    if (
-      !/^[0-9+\-()\s]{7,20}$/.test(contact.trim()) ||
-      contact.replace(/\D/g, '').length < 7
-    ) {
-      setError('Enter a reachable government / LGU contact number.');
-      return;
-    }
+    const contactProblem = validateContactNumber(contact);
+    if (contactProblem) problems.contact = contactProblem;
     if (reason.trim().length < 20) {
-      setError('Please write at least 20 characters of justification.');
-      return;
+      problems.reason = 'Please write at least 20 characters of justification.';
     }
     if (files.length === 0) {
-      setError('Attach at least one verification document (LGU ID or endorsement).');
-      return;
+      problems.files = 'Attach at least one verification document (LGU ID or endorsement).';
     }
 
+    setFieldErrors(problems);
+    const problemCount = Object.keys(problems).length;
+    if (problemCount > 0) {
+      setError(
+        problemCount === 1
+          ? 'One required field needs attention. Check the red boxes below.'
+          : `${problemCount} required fields need attention. Check the red boxes below.`,
+      );
+      return;
+    }
+    setFieldErrors({});
     setBusy(true);
     try {
       const paths: string[] = [];
@@ -305,7 +315,7 @@ export function AccessRequestModal({
       {done ? (
         <div className="space-y-3">
           <Alert tone="success" title="Request submitted">
-            The Governor / Provincial IT Admin will inspect your documents and
+            The Governor / Provincial Tourism Office will inspect your documents and
             verify your endorsement. Your access level stays unchanged until a
             decision is recorded.
           </Alert>
@@ -318,7 +328,7 @@ export function AccessRequestModal({
         <div className="space-y-4">
           <Alert tone="info" title="Application under review">
             You already have a request on file. A Level 4 reviewer will inspect it
-            in Admin &amp; User Approvals. Wait for the decision before you send a
+            in Account Approvals. Wait for the decision before you send a
             new one.
           </Alert>
           <dl className="grid gap-3 rounded-lg border border-slate-200 bg-surface/60 p-4 text-sm sm:grid-cols-2">
@@ -361,10 +371,13 @@ export function AccessRequestModal({
           ) : null}
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Full legal name" required>
+            <Field label="Full legal name" required error={fieldErrors.fullName}>
               <Input
                 value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
+                onChange={(event) => {
+                  setFullName(event.target.value);
+                  setFieldErrors((current) => ({ ...current, fullName: '' }));
+                }}
                 placeholder="Juan Dela Cruz"
               />
             </Field>
@@ -380,10 +393,13 @@ export function AccessRequestModal({
                 ))}
               </Select>
             </Field>
-            <Field label="Assigned municipality" required>
+            <Field label="Assigned municipality" required error={fieldErrors.municipalityId}>
               <Select
                 value={municipalityId}
-                onChange={(event) => setMunicipalityId(event.target.value)}
+                onChange={(event) => {
+                  setMunicipalityId(event.target.value);
+                  setFieldErrors((current) => ({ ...current, municipalityId: '' }));
+                }}
               >
                 <option value="">Select municipality</option>
                 {municipalities.map((item) => (
@@ -393,25 +409,51 @@ export function AccessRequestModal({
                 ))}
               </Select>
             </Field>
-            <Field label="Department / office name" required>
+            <Field
+              label="Department / office name"
+              required
+              error={fieldErrors.department}
+            >
               <Input
                 value={department}
-                onChange={(event) => setDepartment(event.target.value)}
+                onChange={(event) => {
+                  setDepartment(event.target.value);
+                  setFieldErrors((current) => ({ ...current, department: '' }));
+                }}
                 placeholder="Municipal Tourism Office"
               />
             </Field>
-            <Field label="Official position / designation" required>
+            <Field
+              label="Official position / designation"
+              required
+              error={fieldErrors.position}
+            >
               <Input
                 value={position}
-                onChange={(event) => setPosition(event.target.value)}
+                onChange={(event) => {
+                  setPosition(event.target.value);
+                  setFieldErrors((current) => ({ ...current, position: '' }));
+                }}
                 placeholder="Tourism Officer II"
               />
             </Field>
-            <Field label="Government / LGU contact number" required>
+            <Field
+              label="Government / LGU contact number"
+              required
+              error={fieldErrors.contact}
+              hint="11 digits at most, shown as 0987 654 3210."
+            >
               <Input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={13}
                 value={contact}
-                onChange={(event) => setContact(event.target.value)}
-                placeholder="0917 123 4567"
+                onChange={(event) => {
+                  setContact(formatContactNumber(event.target.value));
+                  setFieldErrors((current) => ({ ...current, contact: '' }));
+                }}
+                placeholder="0987 654 3210"
               />
             </Field>
           </div>
@@ -419,13 +461,17 @@ export function AccessRequestModal({
           <Field
             label="Justification / purpose"
             required
+            error={fieldErrors.reason}
             hint="Explain your role in municipal tourism and what you will manage in TuklasRizal."
           >
             <Textarea
               rows={4}
               maxLength={500}
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setFieldErrors((current) => ({ ...current, reason: '' }));
+              }}
               placeholder="I manage the municipal tourism calendar and will publish official events and advisories…"
             />
           </Field>
@@ -451,12 +497,23 @@ export function AccessRequestModal({
               >
                 Attach document
               </Button>
-              <span className="text-xs text-slate-400">
-                JPG, PNG, WEBP or PDF · up to 10 MB each · max 3
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {VERIFICATION_FORMATS} · up to 10 MB each · max 3
               </span>
             </div>
+            {fieldErrors.files ? (
+              <p className="mt-2 text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+                {fieldErrors.files}
+              </p>
+            ) : null}
             {files.length === 0 ? (
-              <p className="mt-2 text-xs text-amber-700">
+              <p
+                className={`mt-2 text-xs ${
+                  fieldErrors.files
+                    ? 'text-slate-500 dark:text-slate-400'
+                    : 'text-amber-700 dark:text-amber-300'
+                }`}
+              >
                 At least one document (Official LGU ID, endorsement letter or
                 authorization memo) is required. A browser refresh keeps your typed
                 fields but clears attached files, so attach them again.
@@ -486,7 +543,7 @@ export function AccessRequestModal({
 
           <Alert tone="info">
             Documents are stored in a private bucket. Only you and the Level 4
-            Provincial IT Admin can open them. Your typed answers are kept in this
+            Provincial Tourism Office can open them. Your typed answers are kept in this
             browser tab, so a refresh does not clear them.
           </Alert>
         </div>

@@ -291,6 +291,44 @@ export default function PoisPage({ profile, lookups }: PoisPageProps) {
     }
   };
 
+  /** Edit / promote / delete buttons, shared by table and cards. */
+  const poiActions = (poi: PoiRecord) => (
+    <div className="flex flex-wrap justify-end gap-1.5">
+      {canManage ? (
+        <>
+          <Button
+            variant="ghost"
+            className="px-2 py-1 text-xs"
+            disabled={busy}
+            onClick={() => openEdit(poi)}
+          >
+            <Icon name="edit" className="h-3.5 w-3.5" />
+            Edit
+          </Button>
+          <Button
+            variant="ghost"
+            className="px-2 py-1 text-xs"
+            disabled={busy}
+            onClick={() => void togglePromoted(poi)}
+          >
+            {poi.is_promoted ? 'Unpromote' : 'Promote'}
+          </Button>
+          <Button
+            variant="danger"
+            className="px-2 py-1 text-xs"
+            disabled={busy}
+            onClick={() => void remove(poi)}
+          >
+            <Icon name="close" className="h-3.5 w-3.5" />
+            Delete
+          </Button>
+        </>
+      ) : (
+        <span className="text-xs text-slate-500">Read only</span>
+      )}
+    </div>
+  );
+
   return (
     <div>
       <PageHeader
@@ -378,7 +416,8 @@ export default function PoisPage({ profile, lookups }: PoisPageProps) {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead className="table-head">
                 <tr>
@@ -418,47 +457,48 @@ export default function PoisPage({ profile, lookups }: PoisPageProps) {
                         <Badge tone="slate">Standard</Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {canManage ? (
-                          <>
-                            <Button
-                              variant="ghost"
-                              className="px-2 py-1 text-xs"
-                              disabled={busy}
-                              onClick={() => openEdit(poi)}
-                            >
-                              <Icon name="edit" className="h-3.5 w-3.5" />
-                              Edit
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              className="px-2 py-1 text-xs"
-                              disabled={busy}
-                              onClick={() => void togglePromoted(poi)}
-                            >
-                              {poi.is_promoted ? 'Unpromote' : 'Promote'}
-                            </Button>
-                            <Button
-                              variant="danger"
-                              className="px-2 py-1 text-xs"
-                              disabled={busy}
-                              onClick={() => void remove(poi)}
-                            >
-                              <Icon name="close" className="h-3.5 w-3.5" />
-                              Delete
-                            </Button>
-                          </>
-                        ) : (
-                          <span className="text-xs text-slate-400">Read only</span>
-                        )}
-                      </div>
-                    </td>
+                    <td className="px-4 py-3">{poiActions(poi)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
+          {/* Small screens get cards instead of a squeezed table. */}
+          <ul className="divide-y divide-slate-100 lg:hidden">
+            {visiblePois.map((poi) => (
+              <li key={poi.id} className="space-y-3 px-4 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold text-slate-800">{poi.name}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {categoryName(poi.category_id)} · {barangayName(poi.barangay_id)}
+                    </p>
+                  </div>
+                  <Badge tone={poi.is_promoted ? 'gold' : 'slate'}>
+                    {poi.is_promoted ? 'Promoted' : titleCase(poi.poi_type ?? 'logistics')}
+                  </Badge>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div>
+                    <dt className="uppercase tracking-wide text-slate-500">Municipality</dt>
+                    <dd className="text-slate-700">
+                      {municipalityName(poi.municipality_id)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wide text-slate-500">Hours / Fee</dt>
+                    <dd className="text-slate-700">
+                      {poi.operating_hours ?? '—'}
+                      {poi.entrance_fee ? ` · Fee ${poi.entrance_fee}` : ''}
+                    </dd>
+                  </div>
+                </dl>
+                {poiActions(poi)}
+              </li>
+            ))}
+          </ul>
+          </>
         )}
       </Card>
 

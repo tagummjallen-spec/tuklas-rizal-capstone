@@ -174,8 +174,8 @@ export default function PromotePage({ profile, lookups }: PromotePageProps) {
                 <thead className="table-head">
                   <tr>
                     <th className="px-4 py-3">Municipality</th>
-                    <th className="px-4 py-3">Tourism Office</th>
-                    <th className="px-4 py-3">Coordinator contact</th>
+                    <th className="hidden px-4 py-3 md:table-cell">Tourism Office</th>
+                    <th className="hidden px-4 py-3 md:table-cell">Coordinator contact</th>
                     <th className="px-4 py-3">Weight</th>
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
@@ -186,10 +186,10 @@ export default function PromotePage({ profile, lookups }: PromotePageProps) {
                       <td className="px-4 py-3 font-semibold text-slate-800">
                         {municipality.name}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
                         {municipality.tourism_office_name ?? '—'}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
                         <p>{municipality.coordinator_contact_email ?? '—'}</p>
                         <p className="text-[11px] text-slate-400">
                           {municipality.coordinator_contact_phone ?? 'No phone on record'}
@@ -275,7 +275,7 @@ export default function PromotePage({ profile, lookups }: PromotePageProps) {
                     <th className="px-4 py-3">Name</th>
                     <th className="px-4 py-3">Requested role</th>
                     <th className="px-4 py-3">Municipality</th>
-                    <th className="px-4 py-3">Registered</th>
+                    <th className="hidden px-4 py-3 md:table-cell">Registered</th>
                     <th className="px-4 py-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -295,7 +295,7 @@ export default function PromotePage({ profile, lookups }: PromotePageProps) {
                       <td className="px-4 py-3 text-slate-600">
                         {municipalityName(user.municipality_id)}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
                         {fmtDateTime(user.created_at)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -319,8 +319,8 @@ export default function PromotePage({ profile, lookups }: PromotePageProps) {
         <Card className="border-gold/50 bg-gold-soft/50 p-5">
           <p className="text-xs leading-relaxed text-[#6b4f00]">
             <strong>Signed in as {profile.full_name}</strong> —{' '}
-            {TIER_LABELS[profile.role_tier] ?? 'Provincial IT Admin'}. Only the Governor /
-            Provincial IT Admin can change promotion weights or approve LGU accounts.
+            {TIER_LABELS[profile.role_tier] ?? 'Provincial Tourism Office'}. Only the Governor /
+            Provincial Tourism Office can change promotion weights or approve LGU accounts.
           </p>
         </Card>
       </div>

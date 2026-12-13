@@ -82,6 +82,9 @@ export default function DashboardPage({
   const [broadcastVenue, setBroadcastVenue] = useState('');
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastError, setBroadcastError] = useState<string | null>(null);
+  const [broadcastFieldErrors, setBroadcastFieldErrors] = useState<Record<string, string>>(
+    {},
+  );
   const [broadcastDone, setBroadcastDone] = useState<string | null>(null);
   const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
@@ -195,20 +198,25 @@ export default function DashboardPage({
   const submitBroadcast = async () => {
     setBroadcastError(null);
     setBroadcastDone(null);
+    setBroadcastFieldErrors({});
 
     try {
       if (!profile.municipality_id) {
         setBroadcastError(
           profile.role_tier < 1
-            ? 'This account is unassigned. Wait for the Provincial Admin to give it an LGU role and a municipality.'
-            : 'Your account is approved but has no municipality yet. Ask the Provincial Admin to assign one in Admin & User Approvals.',
+            ? 'This account is unassigned. Wait for the Provincial Tourism Office to give it an LGU role and a municipality.'
+            : 'Your account is approved but has no municipality yet. Ask the Provincial Tourism Office to assign one in Account Approvals.',
         );
         return;
       }
       const title = broadcastTitle.trim();
       const message = broadcastMessage.trim();
-      if (!title || !message) {
-        setBroadcastError('Add a broadcast title and message.');
+      const problems: Record<string, string> = {};
+      if (!title) problems.title = 'Enter a broadcast title.';
+      if (!message) problems.message = 'Write the broadcast message.';
+      if (Object.keys(problems).length > 0) {
+        setBroadcastFieldErrors(problems);
+        setBroadcastError('Add a broadcast title and message to continue.');
         return;
       }
       if (title.length > BROADCAST_TITLE_MAX || message.length > BROADCAST_MESSAGE_MAX) {
@@ -290,7 +298,7 @@ export default function DashboardPage({
         <div className="mb-4">
           <Alert tone="info" title="Municipality not assigned">
             Your account is approved but has no municipality yet. Ask the Governor /
-            Provincial Admin to assign one in Admin &amp; User Approvals. Until then
+            Provincial Tourism Office to assign one in Account Approvals. Until then
             your municipal events, POIs and inquiries stay hidden.
           </Alert>
         </div>
@@ -543,24 +551,40 @@ export default function DashboardPage({
         <div className="space-y-4">
           {broadcastError ? <Alert tone="error">{broadcastError}</Alert> : null}
           {broadcastDone ? <Alert tone="success">{broadcastDone}</Alert> : null}
-          <Field label="Broadcast title" required hint={`Maximum ${BROADCAST_TITLE_MAX} characters.`}>
+          <Field
+            label="Broadcast title"
+            required
+            error={broadcastFieldErrors.title}
+            hint={`Maximum ${BROADCAST_TITLE_MAX} characters.`}
+          >
             <Input
               value={broadcastTitle}
               maxLength={BROADCAST_TITLE_MAX}
-              onChange={(event) => setBroadcastTitle(event.target.value)}
+              onChange={(event) => {
+                setBroadcastTitle(event.target.value);
+                if (broadcastFieldErrors.title) {
+                  setBroadcastFieldErrors((current) => ({ ...current, title: '' }));
+                }
+              }}
               placeholder="Road closure for the Higantes parade"
             />
           </Field>
           <Field
             label="Message to residents and tourists"
             required
+            error={broadcastFieldErrors.message}
             hint={`Maximum ${BROADCAST_MESSAGE_MAX} characters.`}
           >
             <Textarea
               rows={4}
               value={broadcastMessage}
               maxLength={BROADCAST_MESSAGE_MAX}
-              onChange={(event) => setBroadcastMessage(event.target.value)}
+              onChange={(event) => {
+                setBroadcastMessage(event.target.value);
+                if (broadcastFieldErrors.message) {
+                  setBroadcastFieldErrors((current) => ({ ...current, message: '' }));
+                }
+              }}
               placeholder="Poblacion streets will be closed from 6:00 AM to 12:00 NN…"
             />
           </Field>

@@ -96,6 +96,7 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | EventStatus>('all');
+  const [query, setQuery] = useState('');
 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<EventFormState>(() =>
@@ -142,11 +143,6 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
     void load();
   }, [load]);
 
-  const visibleEvents =
-    statusFilter === 'all'
-      ? events
-      : events.filter((event) => event.status === statusFilter);
-
   const municipalityName = (id: string) =>
     lookups.municipalities.find((municipality) => municipality.id === id)?.name ??
     'Unassigned';
@@ -154,6 +150,23 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
     lookups.categories.find((category) => category.id === id)?.name ?? 'General';
   const barangayName = (id: string | null) =>
     lookups.barangays.find((barangay) => barangay.id === id)?.name ?? 'Municipality-wide';
+
+  /** Status filter plus a free-text search over title, venue and place names. */
+  const visibleEvents = events.filter((event) => {
+    if (statusFilter !== 'all' && event.status !== statusFilter) return false;
+    const needle = query.trim().toLowerCase();
+    if (!needle) return true;
+    return [
+      event.title,
+      event.venue_name ?? '',
+      municipalityName(event.municipality_id),
+      barangayName(event.barangay_id),
+      categoryName(event.category_id),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(needle);
+  });
 
   const formBarangays = lookups.barangays.filter(
     (barangay) => barangay.municipality_id === form.municipality_id,
@@ -328,6 +341,57 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
     }
   };
 
+  /** Edit / approve / reject / feature buttons, shared by table and cards. */
+  const eventActions = (event: EventRecord) => {
+    const editable = reviewer || event.status === 'draft';
+    return (
+      <div className="flex flex-wrap justify-end gap-1.5">
+        {editable ? (
+          <Button
+            variant="ghost"
+            className="px-2 py-1 text-xs"
+            onClick={() => openEdit(event)}
+          >
+            <Icon name="edit" className="h-3.5 w-3.5" />
+            Edit
+          </Button>
+        ) : null}
+        {reviewer && event.status !== 'approved' ? (
+          <Button
+            variant="outline"
+            className="px-2 py-1 text-xs"
+            disabled={busy}
+            onClick={() => void setStatus(event, 'approved')}
+          >
+            <Icon name="check" className="h-3.5 w-3.5" />
+            Approve
+          </Button>
+        ) : null}
+        {reviewer && event.status !== 'rejected' ? (
+          <Button
+            variant="danger"
+            className="px-2 py-1 text-xs"
+            disabled={busy}
+            onClick={() => void setStatus(event, 'rejected')}
+          >
+            <Icon name="close" className="h-3.5 w-3.5" />
+            Reject
+          </Button>
+        ) : null}
+        {canFeature ? (
+          <Button
+            variant="ghost"
+            className="px-2 py-1 text-xs"
+            disabled={busy}
+            onClick={() => void toggleFeatured(event)}
+          >
+            {event.is_featured ? 'Unfeature' : 'Feature'}
+          </Button>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <div>
       <PageHeader
@@ -386,7 +450,20 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
               {value === 'all' ? `All (${events.length})` : value}
             </button>
           ))}
-          <span className="ml-auto text-xs text-slate-400">
+          <div className="relative w-full sm:ml-auto sm:w-72">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-500 dark:text-slate-400">
+              <Icon name="search" className="h-4 w-4" />
+            </span>
+            <Input
+              type="search"
+              className="pl-9"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search title, venue or municipality"
+              aria-label="Search events by title, venue or municipality"
+            />
+          </div>
+          <span className="w-full text-xs text-slate-500 sm:w-auto dark:text-slate-400">
             {provincial ? 'Province-wide' : municipalityName(scope ?? '')} ·{' '}
             {visibleEvents.length} shown
           </span>
@@ -397,7 +474,7 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
         ) : visibleEvents.length === 0 ? (
           <EmptyState
             title="No events in this view"
-            description="Create an event or adjust the status filter."
+            description="Create an event, or change the status filter or search words."
             action={
               <Button variant="outline" onClick={openCreate}>
                 Create event
@@ -405,7 +482,8 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto lg:block">
             <table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead className="table-head">
                 <tr>
@@ -419,7 +497,6 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
                 {visibleEvents.map((event) => {
-                  const editable = reviewer || event.status === 'draft';
                   return (
                     <tr key={event.id} className="align-top hover:bg-surface/60">
                       <td className="px-4 py-3">
@@ -455,58 +532,54 @@ export default function EventsPage({ profile, lookups }: EventsPageProps) {
                       <td className="px-4 py-3">
                         <Badge tone={statusTone(event.status)}>{event.status}</Badge>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          {editable ? (
-                            <Button
-                              variant="ghost"
-                              className="px-2 py-1 text-xs"
-                              onClick={() => openEdit(event)}
-                            >
-                              <Icon name="edit" className="h-3.5 w-3.5" />
-                              Edit
-                            </Button>
-                          ) : null}
-                          {reviewer && event.status !== 'approved' ? (
-                            <Button
-                              variant="outline"
-                              className="px-2 py-1 text-xs"
-                              disabled={busy}
-                              onClick={() => void setStatus(event, 'approved')}
-                            >
-                              <Icon name="check" className="h-3.5 w-3.5" />
-                              Approve
-                            </Button>
-                          ) : null}
-                          {reviewer && event.status !== 'rejected' ? (
-                            <Button
-                              variant="danger"
-                              className="px-2 py-1 text-xs"
-                              disabled={busy}
-                              onClick={() => void setStatus(event, 'rejected')}
-                            >
-                              <Icon name="close" className="h-3.5 w-3.5" />
-                              Reject
-                            </Button>
-                          ) : null}
-                          {canFeature ? (
-                            <Button
-                              variant="ghost"
-                              className="px-2 py-1 text-xs"
-                              disabled={busy}
-                              onClick={() => void toggleFeatured(event)}
-                            >
-                              {event.is_featured ? 'Unfeature' : 'Feature'}
-                            </Button>
-                          ) : null}
-                        </div>
-                      </td>
+                      <td className="px-4 py-3">{eventActions(event)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+
+          {/* Small screens get cards instead of a squeezed table. */}
+          <ul className="divide-y divide-slate-100 lg:hidden">
+            {visibleEvents.map((event) => (
+              <li key={event.id} className="space-y-3 px-4 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold text-slate-800">
+                      {event.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {event.venue_name ?? 'Venue to be announced'}
+                    </p>
+                  </div>
+                  <Badge tone={statusTone(event.status)}>{event.status}</Badge>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-[11px]">
+                  <div>
+                    <dt className="uppercase tracking-wide text-slate-500">
+                      Municipality
+                    </dt>
+                    <dd className="text-slate-700">
+                      {municipalityName(event.municipality_id)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="uppercase tracking-wide text-slate-500">Category</dt>
+                    <dd className="text-slate-700">{categoryName(event.category_id)}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="uppercase tracking-wide text-slate-500">Schedule</dt>
+                    <dd className="text-slate-700">
+                      {fmtDate(event.start_date)} – {fmtDate(event.end_date)}
+                    </dd>
+                  </div>
+                </dl>
+                {eventActions(event)}
+              </li>
+            ))}
+          </ul>
+          </>
         )}
       </Card>
 

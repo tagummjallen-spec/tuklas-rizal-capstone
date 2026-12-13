@@ -57,7 +57,7 @@ function writeViewToUrl(view: ViewKey) {
 
 function Splash({ label }: { label: string }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-sm text-slate-500">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-gold">
         <Spinner className="h-6 w-6 border-white/30 border-t-gold" />
       </span>
@@ -105,10 +105,12 @@ function Portal() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface px-4">
+      <div className="flex min-h-screen items-center justify-center bg-surface px-4 dark:bg-slate-950">
         <Card className="w-full max-w-lg p-6">
-          <h1 className="text-lg font-bold text-forest">Portal access error</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-lg font-bold text-forest dark:text-slate-100">
+            Portal access error
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             We could not load your LGU profile from public.users.
           </p>
           <div className="mt-4">

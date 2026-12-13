@@ -41,7 +41,7 @@ export default function PendingApprovalPage({
     ? 'Application not approved'
     : unassigned
       ? 'LGU access not yet assigned'
-      : 'Pending Provincial Admin Approval';
+      : 'Pending Provincial Approval';
 
   const subline = rejected
     ? 'Your request was reviewed. Current access is unchanged.'
@@ -59,7 +59,7 @@ export default function PendingApprovalPage({
           <div>
             <p className="text-lg font-bold text-forest">TuklasRizal</p>
             <p className="text-[10px] uppercase tracking-widest text-slate-400">
-              LGU Web Admin Portal
+              LGU Tourism Portal
             </p>
           </div>
         </div>
@@ -88,7 +88,7 @@ export default function PendingApprovalPage({
             ) : (
               <p className="text-sm leading-relaxed text-slate-600">
                 Thank you for registering, <strong>{profile.full_name}</strong>. The
-                Governor / Provincial IT Admin reviews LGU staff requests before
+                Governor / Provincial Tourism Office reviews LGU staff requests before
                 portal access is enabled. You will be able to sign in to the
                 dashboard as soon as your account is approved.
               </p>
@@ -162,7 +162,7 @@ export default function PendingApprovalPage({
 
             <div className="rounded-lg border border-slate-200 px-4 py-3 text-xs text-slate-500">
               Need urgent access? Contact the Provincial Tourism Office or email the
-              Provincial IT Admin with your registered address and LGU designation.
+              Provincial Tourism Office with your registered address and LGU designation.
             </div>
 
             <div className="flex flex-wrap justify-end gap-2">

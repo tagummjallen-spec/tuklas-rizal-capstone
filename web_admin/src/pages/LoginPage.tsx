@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Icon } from '../components/Icon';
-import { Alert, Button, Field, Input, Select } from '../components/ui';
+import { Alert, Button, Field, Input, PasswordInput, Select } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { roleTitleFor } from '../lib/rbac';
 import {
@@ -92,6 +92,8 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
+  const [municipalityError, setMunicipalityError] = useState<string | null>(null);
+  const [barangayError, setBarangayError] = useState<string | null>(null);
 
   const municipalityBarangays = useMemo(
     () => barangays.filter((barangay) => barangay.municipality_id === municipalityId),
@@ -215,11 +217,14 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
     setPasswordError(passwordProblem);
     setConfirmError(confirmProblem);
 
+    const municipalityProblem = municipalityId ? null : 'Please select your municipality.';
+    const barangayProblem =
+      roleTier === 1 && !barangayId ? 'Barangay Officials must select their barangay.' : null;
+    setMunicipalityError(municipalityProblem);
+    setBarangayError(barangayProblem);
+
     if (nameProblem || emailProblem || passwordProblem || confirmProblem) return;
-    if (!municipalityId) return setError('Please select your municipality.');
-    if (roleTier === 1 && !barangayId) {
-      return setError('Barangay Officials must select their barangay.');
-    }
+    if (municipalityProblem || barangayProblem) return;
     if (!REGISTRATION_TIERS.includes(roleTier)) {
       return setError('Please select a valid LGU role.');
     }
@@ -240,7 +245,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
         setPassword('');
         setConfirmPassword('');
         setNotice(
-          'Check your real inbox and follow the verification link to confirm your email address before signing in. A Provincial Admin must then approve your LGU account before portal access is granted.',
+          'Check your real inbox and follow the verification link to confirm your email address before signing in. The Provincial Tourism Office must then approve your LGU account before portal access is granted.',
         );
       }
     } catch (caught) {
@@ -261,7 +266,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
             <div>
               <p className="text-xl font-bold leading-tight">TuklasRizal</p>
               <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
-                LGU Web Admin Portal
+                LGU Tourism Portal
               </p>
             </div>
           </div>
@@ -271,7 +276,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-white/70">
             One portal for Barangay Officials, Tourism Coordinators, Mayors and the
-            Provincial IT Admin to publish cultural events, manage heritage sites and
+            Provincial Tourism Office to publish cultural events, manage heritage sites and
             local foods, and respond to tourist inquiries.
           </p>
 
@@ -306,7 +311,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
             <div>
               <p className="text-lg font-bold text-forest">TuklasRizal</p>
               <p className="text-[10px] uppercase tracking-widest text-slate-400">
-                LGU Web Admin Portal
+                LGU Tourism Portal
               </p>
             </div>
           </div>
@@ -352,8 +357,10 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
             {mode === 'signin' ? (
               <div className="space-y-4">
                 <div>
-                  <h2 className="text-lg font-bold text-forest">Welcome back</h2>
-                  <p className="mt-1 text-sm text-slate-500">
+                  <h2 className="text-lg font-bold text-forest dark:text-slate-100">
+                    Welcome to TuklasRizal
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     Sign in with your TuklasRizal LGU account.
                   </p>
                 </div>
@@ -389,8 +396,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                       />
                     </Field>
                     <Field label="Password" required error={passwordError}>
-                      <Input
-                        type="password"
+                      <PasswordInput
                         autoComplete="current-password"
                         value={password}
                         disabled={busy}
@@ -487,7 +493,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                   >
                     LGU Registration
                   </button>
-                  . Accounts require Provincial Admin approval.
+                  . Accounts require Provincial Tourism Office approval.
                 </p>
               </div>
             ) : (
@@ -495,7 +501,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                 <h2 className="text-lg font-bold text-forest">LGU Staff Registration</h2>
                 <p className="-mt-2 text-sm text-slate-500">
                   Requests are created with <strong>pending</strong> status and reviewed
-                  by the Governor / Provincial IT Admin.
+                  by the Governor / Provincial Tourism Office.
                 </p>
 
                 <Field label="Full name" required error={nameError}>
@@ -522,8 +528,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                 </Field>
 
                 <Field label="Password" required error={passwordError}>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     value={password}
                     disabled={busy}
@@ -544,8 +549,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                 </Field>
 
                 <Field label="Confirm Password" required error={confirmError}>
-                  <Input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     value={confirmPassword}
                     disabled={busy}
@@ -579,7 +583,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                 </Field>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Municipality" required>
+                  <Field label="Municipality" required error={municipalityError}>
                     <Select
                       required
                       value={municipalityId}
@@ -587,6 +591,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                       onChange={(event) => {
                         setMunicipalityId(event.target.value);
                         setBarangayId('');
+                        if (municipalityError) setMunicipalityError(null);
                       }}
                     >
                       <option value="">Select municipality</option>
@@ -601,12 +606,16 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
                   <Field
                     label="Barangay"
                     required={roleTier === 1}
-                    hint={roleTier === 1 ? 'Required for Tier 1.' : 'Optional.'}
+                    error={barangayError}
+                    hint={roleTier === 1 ? 'Required for Tier 1.' : 'Optional'}
                   >
                     <Select
                       value={barangayId}
                       disabled={!municipalityId || busy}
-                      onChange={(event) => setBarangayId(event.target.value)}
+                      onChange={(event) => {
+                        setBarangayId(event.target.value);
+                        if (barangayError) setBarangayError(null);
+                      }}
                     >
                       <option value="">Select barangay</option>
                       {municipalityBarangays.map((barangay) => (

@@ -15,8 +15,8 @@ export const TIER_LABELS: Record<number, string> = {
   0: 'Unassigned',
   1: 'Barangay Official',
   2: 'Tourism Coordinator',
-  3: 'Mayor / Municipal IT Admin',
-  4: 'Governor / Provincial IT Admin',
+  3: 'Mayor / Municipal Tourism Officer',
+  4: 'Governor / Provincial Tourism Office',
 };
 
 export function roleTitleFor(tier: number): string {
@@ -162,7 +162,12 @@ export type IconKey =
   | 'shield'
   | 'image'
   | 'menu'
-  | 'users';
+  | 'users'
+  | 'search'
+  | 'sun'
+  | 'moon'
+  | 'eye'
+  | 'eye-off';
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', label: 'Overview Dashboard', icon: 'dashboard', visible: () => true },
@@ -182,7 +187,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: 'users',
-    label: 'Admin & User Approvals',
+    label: 'Account Approvals',
     icon: 'users',
     visible: canAdministerProvince,
   },

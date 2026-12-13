@@ -39,11 +39,11 @@ type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'pending', label: 'Pending Approval' },
-  { key: 'approved', label: 'Approved Admins' },
+  { key: 'approved', label: 'Approved Coordinators' },
   { key: 'rejected', label: 'Rejected' },
 ];
 
-/** Levels a Provincial Super Admin can hand out from this screen. */
+/** Levels the Provincial Tourism Office can hand out from this screen. */
 const ASSIGNABLE_TIERS = [2, 3, 4];
 
 interface ToastState {
@@ -288,7 +288,7 @@ export default function UserApprovalsPage({
     if (ok) {
       setToast({
         tone: 'info',
-        message: `Administrative access revoked for ${user.full_name}. The account is now unassigned.`,
+        message: `Coordinator access revoked for ${user.full_name}. The account is now unassigned.`,
       });
       setInspectTarget(null);
     }
@@ -392,7 +392,7 @@ export default function UserApprovalsPage({
     if (ok) {
       setToast({
         tone: 'info',
-        message: `Administrative access revoked for ${inspectTarget.full_name}. The account is now unassigned.`,
+        message: `Coordinator access revoked for ${inspectTarget.full_name}. The account is now unassigned.`,
       });
       setInspectTarget(null);
     }
@@ -402,16 +402,78 @@ export default function UserApprovalsPage({
     return (
       <div>
         <PageHeader
-          title="Admin & User Approvals"
+          title="Account Approvals"
           subtitle="Province-wide access management for LGU accounts."
         />
         <Alert tone="error" title="Level 4 access required">
-          Only the Provincial Super Admin (Level 4) can approve, assign or
-          revoke administrative access.
+          Only the Provincial Tourism Office (Level 4) can approve, assign or
+          revoke coordinator access.
         </Alert>
       </div>
     );
   }
+
+  /** Row actions, shared by the desktop table and the mobile cards. */
+  const renderActions = (user: UserProfile, status: ApprovalStatus) => {
+    const busy = busyId === user.id;
+    const isCoordinator = user.role_tier >= 2;
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button
+          variant="outline"
+          className="!px-2.5 !py-1 text-xs"
+          disabled={busy}
+          onClick={() => openInspection(user)}
+        >
+          <Icon name="shield" className="h-3.5 w-3.5" />
+          Inspect &amp; Review
+        </Button>
+        {status !== 'rejected' && !user.is_approved ? (
+          <Button
+            className="!px-2.5 !py-1 text-xs"
+            disabled={busy || user.id === profile.id}
+            onClick={() => setConfirm({ action: 'approve', user })}
+          >
+            Approve
+          </Button>
+        ) : null}
+        {status === 'rejected' ? (
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Locked · awaiting resubmission
+          </span>
+        ) : null}
+        <Button
+          variant="outline"
+          className="!px-2.5 !py-1 text-xs"
+          disabled={busy}
+          onClick={() => openAssign(user)}
+        >
+          <Icon name="edit" className="h-3.5 w-3.5" />
+          {isCoordinator ? 'Change access' : 'Assign'}
+        </Button>
+        {user.is_approved && isCoordinator ? (
+          <Button
+            variant="danger"
+            className="!px-2.5 !py-1 text-xs"
+            disabled={busy || user.id === profile.id}
+            onClick={() => setConfirm({ action: 'revoke', user })}
+          >
+            Revoke
+          </Button>
+        ) : null}
+        {!user.is_approved && status !== 'rejected' ? (
+          <Button
+            variant="danger"
+            className="!px-2.5 !py-1 text-xs"
+            disabled={busy}
+            onClick={() => setConfirm({ action: 'reject', user })}
+          >
+            Reject
+          </Button>
+        ) : null}
+      </div>
+    );
+  };
 
   const confirmCopy = confirm
     ? {
@@ -445,12 +507,12 @@ export default function UserApprovalsPage({
   return (
     <div>
       <PageHeader
-        title="Admin & User Approvals"
+        title="Account Approvals"
         subtitle="Inspect every applicant's profile and verification documents, then approve, assign a municipality and access level (2–4), or reject/revoke. Every change is audit-friendly."
         actions={
           <>
             <Badge tone="gold">{counts.pending} pending</Badge>
-            <Badge tone="green">{counts.approvedAdmins} approved admins</Badge>
+            <Badge tone="green">{counts.approvedAdmins} approved coordinators</Badge>
             <Button variant="outline" onClick={() => void loadUsers()}>
               Refresh
             </Button>
@@ -463,7 +525,7 @@ export default function UserApprovalsPage({
           <StatCard label="Registered users" value={counts.total} />
           <StatCard label="Pending approval" value={counts.pending} tone="gold" />
           <StatCard
-            label="Approved admins"
+            label="Approved coordinators"
             value={counts.approvedAdmins}
             tone="green"
           />
@@ -542,7 +604,8 @@ export default function UserApprovalsPage({
                 }
               />
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="hidden overflow-x-auto lg:block">
                 <table className="min-w-full divide-y divide-slate-200 text-sm">
                   <thead className="table-head">
                     <tr>
@@ -557,8 +620,6 @@ export default function UserApprovalsPage({
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {visibleUsers.map((user) => {
                       const status = statusOf(user);
-                      const busy = busyId === user.id;
-                      const isAdmin = user.role_tier >= 2;
                       const hasRequest =
                         typeof user.requested_role_tier === 'number' ||
                         Boolean(user.request_reason);
@@ -616,74 +677,65 @@ export default function UserApprovalsPage({
                               </p>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3">
-                            <div className="flex flex-wrap items-center justify-end gap-2">
-                              <Button
-                                variant="outline"
-                                className="!px-2.5 !py-1 text-xs"
-                                disabled={busy}
-                                onClick={() => openInspection(user)}
-                              >
-                                <Icon name="shield" className="h-3.5 w-3.5" />
-                                Inspect &amp; Review
-                              </Button>
-                              {status !== 'rejected' && !user.is_approved ? (
-                                <Button
-                                  className="!px-2.5 !py-1 text-xs"
-                                  disabled={busy || user.id === profile.id}
-                                  onClick={() =>
-                                    setConfirm({ action: 'approve', user })
-                                  }
-                                >
-                                  Approve
-                                </Button>
-                              ) : null}
-                              {status === 'rejected' ? (
-                                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                  Locked · awaiting resubmission
-                                </span>
-                              ) : null}
-                              <Button
-                                variant="outline"
-                                className="!px-2.5 !py-1 text-xs"
-                                disabled={busy}
-                                onClick={() => openAssign(user)}
-                              >
-                                <Icon name="edit" className="h-3.5 w-3.5" />
-                                {isAdmin ? 'Change access' : 'Assign'}
-                              </Button>
-                              {user.is_approved && isAdmin ? (
-                                <Button
-                                  variant="danger"
-                                  className="!px-2.5 !py-1 text-xs"
-                                  disabled={busy || user.id === profile.id}
-                                  onClick={() =>
-                                    setConfirm({ action: 'revoke', user })
-                                  }
-                                >
-                                  Revoke
-                                </Button>
-                              ) : null}
-                              {!user.is_approved && status !== 'rejected' ? (
-                                <Button
-                                  variant="danger"
-                                  className="!px-2.5 !py-1 text-xs"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    setConfirm({ action: 'reject', user })
-                                  }
-                                >
-                                  Reject
-                                </Button>
-                              ) : null}
-                            </div>
-                          </td>
+                          <td className="px-4 py-3">{renderActions(user, status)}</td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
               </div>
+
+              {/* Small screens get cards instead of a squeezed table. */}
+              <ul className="divide-y divide-slate-100 lg:hidden">
+                {visibleUsers.map((user) => {
+                  const status = statusOf(user);
+                  return (
+                    <li key={user.id} className="space-y-3 px-4 py-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold text-slate-800">
+                            {user.full_name}
+                          </p>
+                          <p className="break-all text-[11px] text-slate-500">
+                            {user.email}
+                          </p>
+                        </div>
+                        <StatusBadge status={status} />
+                      </div>
+                      <dl className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div>
+                          <dt className="uppercase tracking-wide text-slate-500">
+                            Current access
+                          </dt>
+                          <dd className="text-slate-700">
+                            {TIER_LABELS[user.role_tier] ?? TIER_LABELS[0]}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="uppercase tracking-wide text-slate-500">
+                            Municipality
+                          </dt>
+                          <dd className="text-slate-700">
+                            {municipalityName(user.municipality_id)}
+                          </dd>
+                        </div>
+                        <div className="col-span-2">
+                          <dt className="uppercase tracking-wide text-slate-500">
+                            Requested
+                          </dt>
+                          <dd className="text-slate-700">
+                            {typeof user.requested_role_tier === 'number'
+                              ? accessLevelLabel(requestedTierOf(user))
+                              : 'No request on file'}
+                          </dd>
+                        </div>
+                      </dl>
+                      {renderActions(user, status)}
+                    </li>
+                  );
+                })}
+              </ul>
+              </>
             )}
           </div>
         </Card>
@@ -900,7 +952,7 @@ export default function UserApprovalsPage({
                 </div>
                 <div className="mt-3">
                   <Field
-                    label="Admin review note / rejection reason"
+                    label="Review note / rejection reason"
                     hint="Required before rejecting; stored with the audit trail."
                   >
                     <Textarea
