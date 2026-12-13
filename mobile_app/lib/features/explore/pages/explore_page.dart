@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/municipalities.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/utils/auth_gate.dart';
 import '../../../core/utils/interest_matcher.dart';
 import '../../../core/utils/maps_launcher.dart';
@@ -13,6 +14,7 @@ import '../../../core/widgets/app_motion.dart';
 import '../../../core/widgets/poi_card.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/tuklas_main_header.dart';
+import '../../../models/event_item.dart';
 import '../../../models/poi_logistics.dart';
 import '../../../services/lookup_service.dart';
 
@@ -34,6 +36,51 @@ class _ExplorePageState extends ConsumerState<ExplorePage> {
   String? _barangay;
   String? _categoryId;
   bool _promotedOnly = false;
+
+  /// A geofence arrival banner can deep link here with a town to highlight.
+  bool _appliedTownLink = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_appliedTownLink) return;
+    final params = GoRouterState.of(context).uri.queryParameters;
+    final requestedId = params['municipality'];
+    final requestedName = params['municipalityName'];
+    if ((requestedId == null || requestedId.isEmpty) &&
+        (requestedName == null || requestedName.isEmpty)) {
+      return;
+    }
+    _appliedTownLink = true;
+
+    final labels = ref.read(lookupsProvider).valueOrNull;
+    final town = RizalMunicipalities.resolve(
+      id: requestedId,
+      name: requestedName,
+    );
+    String? resolved;
+    if (requestedId != null &&
+        requestedId.isNotEmpty &&
+        (labels == null || labels.municipalityNames.containsKey(requestedId))) {
+      resolved = requestedId;
+    }
+    if (resolved == null && labels != null) {
+      final wanted = (town?.name ?? requestedName ?? '').toLowerCase();
+      for (final entry in labels.municipalityNames.entries) {
+        if (entry.value.toLowerCase() == wanted) {
+          resolved = entry.key;
+          break;
+        }
+      }
+    }
+    resolved ??= town?.id;
+    if (resolved == null || resolved.isEmpty) return;
+    // A post-frame update avoids marking the tree dirty during dependencies.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _municipalityId = resolved);
+    });
+  }
 
   @override
   void dispose() {
@@ -1022,18 +1069,339 @@ class _PoiBadge extends StatelessWidget {
   }
 }
 
-/// Legacy directions placeholder kept so existing named routes still resolve.
-class DirectionsPage extends StatelessWidget {
+/// Point-to-point directions for one town, with the verified "how to get
+/// there" commuting notes and its approved cultural events.
+///
+/// Opened by the boundary arrival banner with
+/// `/directions?municipality=<id>&municipalityName=<name>`.
+class DirectionsPage extends ConsumerStatefulWidget {
   const DirectionsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Directions'), centerTitle: true),
-      body: const Center(
-        child: Text(
-          'Open Google Maps from any event or place to get directions.',
+  ConsumerState<DirectionsPage> createState() => _DirectionsPageState();
+}
+
+class _DirectionsPageState extends ConsumerState<DirectionsPage> {
+  static const List<String> _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  bool _started = false;
+  bool _loading = true;
+  String _townName = 'Rizal';
+  RizalMunicipality? _town;
+  List<EventItem> _events = const [];
+  List<PoiLogistics> _pois = const [];
+  String? _note;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    final params = GoRouterState.of(context).uri.queryParameters;
+    final id = params['municipality'];
+    final name = params['municipalityName'];
+    final town = RizalMunicipalities.resolve(id: id, name: name);
+    final liveId = (id != null && id.isNotEmpty) ? id : (town?.id ?? '');
+    final resolvedName = town?.name ??
+        ((name != null && name.isNotEmpty) ? name : 'Rizal');
+
+    var events = <EventItem>[];
+    var pois = <PoiLogistics>[];
+    String? note;
+    if (liveId.isNotEmpty) {
+      try {
+        final discovery = ref.read(discoveryServiceProvider);
+        events = await discovery.getEventsByMunicipality(liveId);
+        pois = await discovery.getPoisByMunicipality(liveId);
+      } catch (_) {
+        // Directions still work when the lists cannot be read.
+        note = 'Some town details could not be loaded. Directions still work.';
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _town = town;
+      _townName = resolvedName;
+      _events = events;
+      _pois = pois;
+      _note = note;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openMaps() async {
+    final ok = await MapLauncher.openDirections(
+      latitude: _town?.geofenceLat,
+      longitude: _town?.geofenceLng,
+      address: _town == null ? '$_townName, Rizal, Philippines' : null,
+      label: '$_townName, Rizal',
+    );
+    if (ok || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'No maps app accepted the request. Open Google Maps and search for '
+          'the town instead.',
         ),
+      ),
+    );
+  }
+
+  /// Unique commuting notes, events first, then registered places.
+  List<(String, String)> get _commuteNotes {
+    final seen = <String>{};
+    final notes = <(String, String)>[];
+    for (final event in _events) {
+      final text = event.howToGetThere?.trim() ?? '';
+      if (text.isEmpty || !seen.add(text)) continue;
+      notes.add((text, 'Event: ${event.title}'));
+    }
+    for (final poi in _pois) {
+      final text = poi.howToGetThere?.trim() ?? '';
+      if (text.isEmpty || !seen.add(text)) continue;
+      notes.add((text, 'Place: ${poi.name}'));
+    }
+    return notes;
+  }
+
+  String _shortDate(DateTime value) =>
+      '${_months[value.month - 1]} ${value.day}, ${value.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final cardColor = Theme.of(context).cardColor;
+    final notes = _commuteNotes;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text('Directions to $_townName'),
+        centerTitle: true,
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: scheme.outline.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _townName,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _town?.description ??
+                            'Rizal province, Philippines. Open Google Maps for '
+                                'live turn-by-turn directions.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.45,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      if (_town != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _town!.tourismOfficeContact,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontStyle: FontStyle.italic,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          onPressed: _openMaps,
+                          icon: const Icon(Icons.directions, size: 18),
+                          label: const Text('Open Google Maps'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: () => appRouter.go(
+                            '/explore?municipality=${Uri.encodeComponent(_town?.id ?? '')}'
+                            '&municipalityName=${Uri.encodeComponent(_townName)}',
+                          ),
+                          icon: const Icon(Icons.travel_explore, size: 18),
+                          label: const Text('Explore town'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_note != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _note!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                _SectionLabel(text: 'HOW TO GET THERE'),
+                const SizedBox(height: 8),
+                if (notes.isEmpty)
+                  Text(
+                    'No verified commuting notes yet. Open Google Maps for live '
+                    'directions, or check the event or place page.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (final note in notes.take(5))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.outline.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              note.$1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.45,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              note.$2,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                const SizedBox(height: 14),
+                _SectionLabel(text: 'CULTURAL EVENTS IN TOWN'),
+                const SizedBox(height: 8),
+                if (_events.isEmpty)
+                  Text(
+                    'No approved events are published for this town yet.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  for (final event in _events.take(5))
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.event_outlined,
+                        color: scheme.primary,
+                      ),
+                      title: Text(
+                        event.title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${_shortDate(event.startDate)}'
+                        '${(event.venueName ?? '').isEmpty ? '' : ' · ${event.venueName}'}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      onTap: () => context.push('/event/${event.id}'),
+                    ),
+                if (_events.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => appRouter.go('/events'),
+                      icon: const Icon(Icons.list_alt, size: 18),
+                      label: const Text('See all events'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.9,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }

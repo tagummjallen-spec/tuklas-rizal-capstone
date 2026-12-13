@@ -29,6 +29,21 @@ class RizalMunicipality {
 
 /// Seed data mirroring `supabase/migrations/001_initial_schema.sql` `municipalities` table.
 class RizalMunicipalities {
+  /// Resolves a seed id or a display name (case-insensitive) to the curated
+  /// town, so a geofence alert can always open that town's pages.
+  static RizalMunicipality? resolve({String? id, String? name}) {
+    if (id != null && id.isNotEmpty) {
+      final matched = byId(id);
+      if (matched != null) return matched;
+    }
+    final needle = (name ?? '').trim().toLowerCase();
+    if (needle.isEmpty) return null;
+    for (final town in all) {
+      if (town.name.toLowerCase() == needle) return town;
+    }
+    return null;
+  }
+
   static const List<RizalMunicipality> all = [
     RizalMunicipality(
       id: 'angono',

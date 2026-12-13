@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/router/app_router.dart';
 import '../../services/geofence_service.dart';
 import '../settings/location_consent.dart';
 
@@ -85,7 +86,8 @@ class _GeofenceAlertHostState extends ConsumerState<GeofenceAlertHost> {
       _entry = entry;
       _bannerVersion++;
     });
-    _dismissTimer = Timer(const Duration(seconds: 10), () {
+    // Long enough to read the banner and tap an action button.
+    _dismissTimer = Timer(const Duration(seconds: 20), () {
       if (mounted) setState(() => _entry = null);
     });
   }
@@ -236,6 +238,11 @@ class _WelcomeBanner extends StatelessWidget {
         : 'Discover verified events, heritage sites and local food in '
               '${entry.municipality.name}.';
     final office = entry.municipality.officeName;
+    // Carries both the id and the display name, so the Explore and Directions
+    // pages resolve the town whether they hold a live UUID or a seed slug.
+    final townQuery =
+        'municipality=${Uri.encodeComponent(entry.municipality.id)}'
+        '&municipalityName=${Uri.encodeComponent(entry.municipality.name)}';
 
     return Material(
       color: _gold,
@@ -293,6 +300,75 @@ class _WelcomeBanner extends StatelessWidget {
                       fontSize: 10.5,
                       fontStyle: FontStyle.italic,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Boundary actions: town highlights, then point-to-point
+                  // directions with the verified commuting notes.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 44,
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              onDismiss();
+                              appRouter.go('/explore?$townQuery');
+                            },
+                            icon: const Icon(Icons.travel_explore, size: 17),
+                            label: const Text(
+                              'Explore town',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _forest,
+                              foregroundColor: _gold,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              onDismiss();
+                              appRouter.go('/directions?$townQuery');
+                            },
+                            icon: const Icon(Icons.directions, size: 17),
+                            label: const Text(
+                              'Directions',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _forest,
+                              side: const BorderSide(
+                                color: _forest,
+                                width: 1.4,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
