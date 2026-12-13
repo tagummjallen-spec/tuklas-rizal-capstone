@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Icon } from './Icon';
+import { BrandMark, Icon } from './Icon';
 import { AccessRequestModal } from './AccessRequestModal';
 import { Badge, Button, Modal } from './ui';
 import {
@@ -66,9 +66,7 @@ export function Layout({
   const sidebar = (
     <div className="flex h-full flex-col bg-forest text-white">
       <div className="flex items-center gap-3 px-5 py-5">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold text-forest">
-          <Icon name="pois" className="h-5 w-5" />
-        </span>
+        <BrandMark className="h-10 w-10" />
         <div className="min-w-0">
           <p className="text-base font-bold leading-tight">TuklasRizal</p>
           <p className="text-[11px] uppercase tracking-widest text-white/60">
@@ -202,6 +200,7 @@ export function Layout({
             >
               <Icon name="menu" />
             </button>
+            <BrandMark className="h-9 w-9" />
             <div className="min-w-0">
               <p className="truncate text-[11px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">
                 TuklasRizal · Province of Rizal

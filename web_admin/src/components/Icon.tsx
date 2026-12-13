@@ -97,6 +97,44 @@ const PATHS: Record<IconKey, ReactNode> = {
   ),
 };
 
+/**
+ * Official TuklasRizal emblem.
+ *
+ * `transparent` is the emblem on its own, for header bars; it sits on a light
+ * tile so the dark-green border reads in both light and dark mode.
+ * `framed` is the emblem with its gold frame, for auth and brand cards.
+ */
+export function BrandMark({
+  variant = 'transparent',
+  className = 'h-9 w-9',
+}: {
+  variant?: 'transparent' | 'framed';
+  className?: string;
+}) {
+  if (variant === 'framed') {
+    return (
+      <img
+        src="/logo_with_bg.png"
+        alt="TuklasRizal"
+        draggable={false}
+        className={`${className} rounded-xl object-contain ring-1 ring-black/5`}
+      />
+    );
+  }
+  return (
+    <span
+      className={`${className} inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FBF4DF] ring-1 ring-black/5 dark:ring-white/10`}
+    >
+      <img
+        src="/logo_transparent.png"
+        alt="TuklasRizal"
+        draggable={false}
+        className="h-full w-full object-contain"
+      />
+    </span>
+  );
+}
+
 export function Icon({
   name,
   className = 'h-5 w-5',

@@ -77,8 +77,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   color: _gold,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.location_on,
-                    color: _forest, size: 40),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/logo_with_bg.png',
+                    width: 74,
+                    height: 74,
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               const Text(

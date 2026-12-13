@@ -167,12 +167,26 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
             Container(
               width: 116,
               height: 116,
-              decoration: const BoxDecoration(
-                color: _gold,
-                shape: BoxShape.circle,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 22,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
               ),
-              child: const Icon(Icons.location_on,
-                  color: _darkGreen, size: 56),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: Image.asset(
+                  'assets/images/logo_with_bg.png',
+                  width: 116,
+                  height: 116,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                ),
+              ),
             ),
             const SizedBox(height: 28),
             const Text('RIZAL',
@@ -295,18 +309,14 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
     );
   }
 
-  /// Circular gold brand badge sitting above the welcome copy.
+  /// Circular framed brand badge sitting above the welcome copy.
   Widget _emblemBadge() {
     return Container(
       width: 84,
       height: 84,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFFFDD73), _gold],
-        ),
+        border: Border.all(color: _gold, width: 2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.28),
@@ -315,8 +325,15 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow>
           ),
         ],
       ),
-      child: const Icon(Icons.travel_explore_rounded,
-          color: _darkGreen, size: 42),
+      child: ClipOval(
+        child: Image.asset(
+          'assets/images/logo_with_bg.png',
+          width: 80,
+          height: 80,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
     );
   }
 

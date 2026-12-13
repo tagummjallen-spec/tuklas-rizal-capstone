@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Icon } from '../components/Icon';
+import { BrandMark, Icon } from '../components/Icon';
 import { Alert, Button, Field, Input, PasswordInput, Select } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { roleTitleFor } from '../lib/rbac';
@@ -260,9 +260,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
       <section className="relative hidden flex-col justify-between bg-forest px-12 py-14 text-white lg:flex">
         <div>
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gold text-forest">
-              <Icon name="pois" className="h-6 w-6" />
-            </span>
+            <BrandMark className="h-12 w-12" />
             <div>
               <p className="text-xl font-bold leading-tight">TuklasRizal</p>
               <p className="text-[11px] uppercase tracking-[0.2em] text-white/60">
@@ -305,9 +303,7 @@ export default function LoginPage({ municipalities, barangays }: LoginPageProps)
       <section className="flex items-center justify-center bg-surface px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-forest text-gold">
-              <Icon name="pois" className="h-5 w-5" />
-            </span>
+            <BrandMark variant="framed" className="h-11 w-11" />
             <div>
               <p className="text-lg font-bold text-forest">TuklasRizal</p>
               <p className="text-[10px] uppercase tracking-widest text-slate-400">

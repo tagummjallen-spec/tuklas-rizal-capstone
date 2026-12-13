@@ -4,14 +4,11 @@ import '../constants/app_constants.dart';
 
 /// Unified, modern TuklasRizal page header.
 ///
-/// Forest-green gradient band with the gold brand mark, the TuklasRizal
+/// Forest-green gradient band with the TuklasRizal emblem, the TuklasRizal
 /// wordmark, a clear page title and an optional subtitle. Replaces the legacy
 /// "Rizal Event Hub — Province of Rizal" title bars with one consistent
 /// hierarchy and 16px horizontal rhythm.
 class TuklasPageHeader extends StatelessWidget {
-  static const Color _gold = Color(0xFFFFC800);
-  static const Color _forest = Color(0xFF033300);
-
   final String title;
   final String? subtitle;
   final List<Widget> actions;
@@ -50,14 +47,15 @@ class TuklasPageHeader extends StatelessWidget {
                     Container(
                       width: 34,
                       height: 34,
+                      padding: const EdgeInsets.all(2),
                       decoration: const BoxDecoration(
-                        color: _gold,
+                        color: Color(0xFFFBF4DF),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.travel_explore,
-                        color: _forest,
-                        size: 20,
+                      child: Image.asset(
+                        'assets/images/logo_transparent.png',
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
                       ),
                     ),
                   const SizedBox(width: 8),

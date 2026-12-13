@@ -99,9 +99,13 @@ class TuklasMainHeader extends ConsumerWidget {
   }
 }
 
-/// Gold emblem + TuklasRizal / Province of Rizal wordmark.
+/// Official TuklasRizal emblem + TuklasRizal / Province of Rizal wordmark.
 class _BrandMark extends StatelessWidget {
   const _BrandMark();
+
+  /// Warm cream disc behind the transparent emblem: the emblem's dark-green
+  /// border needs a light backing to stay legible on the green header.
+  static const Color _badgeSurface = Color(0xFFFBF4DF);
 
   @override
   Widget build(BuildContext context) {
@@ -110,14 +114,15 @@ class _BrandMark extends StatelessWidget {
         Container(
           width: 34,
           height: 34,
+          padding: const EdgeInsets.all(2),
           decoration: const BoxDecoration(
-            color: TuklasMainHeader._gold,
+            color: _badgeSurface,
             shape: BoxShape.circle,
           ),
-          child: const Icon(
-            Icons.travel_explore,
-            color: TuklasMainHeader._forest,
-            size: 20,
+          child: Image.asset(
+            'assets/images/logo_transparent.png',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
           ),
         ),
         const SizedBox(width: 8),
